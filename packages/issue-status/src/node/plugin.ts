@@ -24,6 +24,11 @@ export type IssueStatusPluginOptions = {
    * Defaults to the first `issue-status.config.{ts,mts,js,mjs}` found in the root.
    */
   configFile?: string;
+  /**
+   * Called in dev when the config file (or anything it imports) changes.
+   * Defaults to restarting the Vite server.
+   */
+  onConfigChange?: () => void | Promise<void>;
 };
 
 const CONFIG_FILE_NAMES = [
@@ -60,6 +65,8 @@ const RESOLVED_VIRTUAL_CONFIG_ID = "\0" + VIRTUAL_CONFIG_ID;
 /** Id of the `<script type="application/json">` holding the build-time snapshot. */
 export const SNAPSHOT_ELEMENT_ID = "issue-status-snapshot";
 const ENTRY_ID = "/@issue-status/main.tsx";
+/** Marks the browser's import of the user's config, which drops its `vite` key. */
+const CLIENT_QUERY = "?issue-status-client";
 
 /** This package's root, whether running from dist/ or src/node/. */
 const packageRoot = (() => {
@@ -172,16 +179,29 @@ const resolveAsset = (
   return file ? { file, public: true } : undefined;
 };
 
-const loadIssueStatusConfig = async (
-  root: string,
-  publicDir: string | false,
-  options: IssueStatusPluginOptions,
-): Promise<Loaded> => {
-  const configFile = findConfigFile(root, options.configFile);
+export type ImportedConfig = {
+  configFile: string;
+  config: IssueStatusConfig;
+  /** Files the config imports, for watching. */
+  dependencies: string[];
+};
 
+/** Finds, imports and validates the issue-status config in `root`. */
+export const importIssueStatusConfig = async (
+  root: string,
+  configFileOption?: string,
+): Promise<ImportedConfig> => {
+  const configFile = findConfigFile(root, configFileOption);
+
+  // runnerImport resolves a dev config, which sets NODE_ENV=development if it's
+  // unset. Restore it, or a later production build would bundle dev React.
+  const nodeEnv = process.env.NODE_ENV;
   const { module, dependencies } = await runnerImport<{
     default?: IssueStatusConfig;
-  }>(configFile, { root, configFile: false, logLevel: "error" });
+  }>(configFile, { root, configFile: false, logLevel: "error" }).finally(() => {
+    if (nodeEnv === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = nodeEnv;
+  });
 
   const config = module.default;
 
@@ -203,14 +223,94 @@ const loadIssueStatusConfig = async (
       `[issue-status] The provider in ${configFile} has no \`load()\` function. Providers now return all their data from one \`load()\` call: see "Custom providers" in the README.`,
     );
   }
+
+  return {
+    configFile,
+    config,
+    dependencies: dependencies.map((dep) => path.resolve(root, dep)),
+  };
+};
+
+const loadIssueStatusConfig = async (
+  root: string,
+  publicDir: string | false,
+  options: IssueStatusPluginOptions,
+): Promise<Loaded> => {
+  const { configFile, config, dependencies } = await importIssueStatusConfig(
+    root,
+    options.configFile,
+  );
+
   return {
     configFile,
     config,
     render: resolveRenderMode(config.provider, config.render),
-    dependencies: dependencies.map((dep) => path.resolve(root, dep)),
+    dependencies,
     logo: resolveAsset("logo", config.logo, configFile, publicDir),
     favicon: resolveAsset("favicon", config.favicon, configFile, publicDir),
   };
+};
+
+type Node = {
+  type: string;
+  start: number;
+  end: number;
+  [key: string]: unknown;
+};
+
+/**
+ * Removes the `vite` property from the config object exported by `code`, so Vite
+ * options (and any plugins they construct) don't end up in the browser bundle.
+ * Handles `export default defineConfig({...})`, `export default {...}` and
+ * `const config = ...; export default config`. Returns undefined when unchanged.
+ */
+export const stripViteKey = (
+  code: string,
+  program: { body: Node[] },
+): string | undefined => {
+  const unwrap = (node: Node | undefined): Node | undefined => {
+    if (!node) return undefined;
+    if (node.type === "ObjectExpression") return node;
+    if (node.type === "CallExpression")
+      return unwrap((node.arguments as Node[])[0]);
+    if (node.type === "TSAsExpression" || node.type === "TSSatisfiesExpression")
+      return unwrap(node.expression as Node);
+    if (node.type === "Identifier") {
+      for (const statement of program.body) {
+        const declaration =
+          statement.type === "ExportNamedDeclaration"
+            ? (statement.declaration as Node | null)
+            : statement;
+        if (declaration?.type !== "VariableDeclaration") continue;
+        for (const declarator of declaration.declarations as Node[]) {
+          if ((declarator.id as Node & { name?: string }).name === node.name) {
+            return unwrap(declarator.init as Node);
+          }
+        }
+      }
+    }
+    return undefined;
+  };
+
+  const exported = program.body.find(
+    (node) => node.type === "ExportDefaultDeclaration",
+  );
+  const object = unwrap(exported?.declaration as Node | undefined);
+  const property = (object?.properties as Node[] | undefined)?.find(
+    (prop) =>
+      prop.type === "Property" &&
+      !prop.computed &&
+      ((prop.key as Node & { name?: string; value?: unknown }).name ===
+        "vite" ||
+        (prop.key as Node & { value?: unknown }).value === "vite"),
+  );
+  if (!property) return undefined;
+
+  // Remove the property and its trailing comma, if any.
+  let end = property.end;
+  const rest = code.slice(end).match(/^\s*,/);
+  if (rest) end += rest[0].length;
+  return code.slice(0, property.start) + code.slice(end);
 };
 
 /** URL to reference a public file from the browser bundle or HTML. */
@@ -245,7 +345,8 @@ const corePlugin = (options: IssueStatusPluginOptions): Plugin => {
   return {
     name: "issue-status",
 
-    // Defaults only: anything set in the user's vite.config wins.
+    // Defaults only: anything set by the caller (the CLI's merged `vite` key, or a
+    // vite.config when running Vite directly) wins.
     config: (userConfig) => ({
       base: userConfig.base ?? "./",
       build: {
@@ -281,6 +382,15 @@ const corePlugin = (options: IssueStatusPluginOptions): Plugin => {
       );
     },
 
+    transform(code, id) {
+      if (!id.endsWith(CLIENT_QUERY)) return;
+      const stripped = stripViteKey(
+        code,
+        this.parse(code, { lang: "ts" }) as unknown as { body: Node[] },
+      );
+      return stripped === undefined ? undefined : { code: stripped, map: null };
+    },
+
     resolveId(id) {
       if (id === VIRTUAL_CONFIG_ID) return RESOLVED_VIRTUAL_CONFIG_ID;
       if (id === ENTRY_ID) return appEntry;
@@ -304,7 +414,7 @@ const corePlugin = (options: IssueStatusPluginOptions): Plugin => {
           lines.push(`const provider = undefined;`);
         } else {
           lines.push(
-            `import config from ${JSON.stringify(normalizePath(configFile))};`,
+            `import config from ${JSON.stringify(normalizePath(configFile) + CLIENT_QUERY)};`,
             `const provider = config.provider;`,
           );
         }
@@ -400,16 +510,18 @@ const corePlugin = (options: IssueStatusPluginOptions): Plugin => {
       // so the HTML metadata and asset resolution are reloaded.
       const watched = new Set([loaded.configFile, ...loaded.dependencies]);
       server.watcher.add([...watched]);
+      // Editors often write a file in several steps: coalesce them into one restart.
+      let pending: ReturnType<typeof setTimeout> | undefined;
       server.watcher.on("change", (file) => {
-        if (watched.has(path.resolve(file))) {
+        if (!watched.has(path.resolve(file))) return;
+        clearTimeout(pending);
+        pending = setTimeout(() => {
           server.config.logger.info(
             "[issue-status] config changed, restarting…",
-            {
-              timestamp: true,
-            },
+            { timestamp: true },
           );
-          void server.restart();
-        }
+          void (options.onConfigChange ?? (() => server.restart()))();
+        }, 100);
       });
 
       // Serve the virtual index.html.

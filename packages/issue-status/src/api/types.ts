@@ -1,3 +1,5 @@
+import type { UserConfig } from "vite";
+
 type BaseComponentType = {
   id: string;
   name: string;
@@ -103,6 +105,11 @@ export type IssueStatusConfig = {
    * to read. Defaults to `true`. Has no effect in `client` mode.
    */
   statusJson?: boolean;
+  /**
+   * Extra [Vite options](https://vite.dev/config/), merged over issue-status's own,
+   * e.g. `{ base: "/status/" }` or `{ plugins: [...] }`. You don't need a vite.config.
+   */
+  vite?: UserConfig;
 };
 
 /** The config as the browser app receives it. */

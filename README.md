@@ -76,15 +76,10 @@ export default defineConfig({
 
 ### Vite
 
-Your project is the Vite root, so `public/` and `vite.config.ts` work as normal. For example, to change the base path:
+`public/` works as normal. Vite options go in the `vite` key of `issue-status.config.ts` (a `vite.config.ts` is ignored). For example, to change the base path:
 
 ```typescript
-// vite.config.ts
-import { defineConfig } from "vite";
-
-export default defineConfig({
-  base: "/status/",
-});
+vite: { base: "/status/" },
 ```
 
 ## Providers

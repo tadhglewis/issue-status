@@ -1,6 +1,8 @@
 import { defineConfig } from "issue-status";
 import { github } from "issue-status/providers";
 
+// The only config a status page needs: no vite.config, index.html or tsconfig.
+// This mirrors `pnpm create issue-status --template github`, plus a logo and favicon.
 export default defineConfig({
   name: "My Status Page",
   description: "Status page for my services",
@@ -11,4 +13,7 @@ export default defineConfig({
     owner: "tadhglewis",
     repo: "issue-status",
   }),
+  // Optional Vite options, merged over issue-status's own. The demo is served
+  // from a sub-path on GitHub Pages; the default relative base handles that.
+  // vite: { base: "/issue-status/" },
 });
