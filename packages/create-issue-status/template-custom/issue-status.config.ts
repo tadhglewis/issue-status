@@ -1,25 +1,20 @@
 import { defineConfig, type Provider } from "issue-status";
 
-// TODO: Implement your custom provider
+// TODO: Implement your custom provider. Use `fetch` and plain data so it runs
+// at build time and in the browser.
 const customProvider: Provider = {
-  getComponents: async () => {
+  load: async () => ({
     // TODO: Return your components here
-    return [
+    components: [
       {
         id: "example",
         name: "Example Component",
         status: "operational",
       },
-    ];
-  },
-  getIncidents: async () => {
-    // TODO: Return current incidents here
-    return [];
-  },
-  getHistoricalIncidents: async () => {
-    // TODO: Return historical incidents here
-    return [];
-  },
+    ],
+    // TODO: Return current (`active: true`) and recent incidents here
+    incidents: [],
+  }),
 };
 
 export default defineConfig({

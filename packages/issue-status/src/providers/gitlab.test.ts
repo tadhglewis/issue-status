@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { gitlab } from "./gitlab";
+import type { Provider, ProviderContext } from "../api/types";
 import { mockFetch, requestedUrls } from "./test-utils";
+
+const load = (provider: Provider, context: Partial<ProviderContext> = {}) =>
+  Promise.resolve(provider.load({ runtime: "browser", env: {}, ...context }));
 
 const issue = (
   id: number,
@@ -74,7 +78,7 @@ describe("gitlab", () => {
   test("builds the component hierarchy", async () => {
     mockFetch(route);
 
-    expect(await gitlab({ projectId: "70936298" }).getComponents()).toEqual([
+    expect((await load(gitlab({ projectId: "70936298" }))).components).toEqual([
       {
         id: "1",
         name: "API",
@@ -88,7 +92,8 @@ describe("gitlab", () => {
   test("maps open issues to incidents", async () => {
     mockFetch(route);
 
-    expect(await gitlab({ projectId: "70936298" }).getIncidents()).toEqual([
+    const { incidents } = await load(gitlab({ projectId: "70936298" }));
+    expect(incidents.filter((incident) => incident.active)).toEqual([
       {
         id: "10",
         title: "Planned maintenance",
@@ -103,12 +108,10 @@ describe("gitlab", () => {
   test("fetches recently closed incidents from a custom host", async () => {
     const fetchMock = mockFetch(route);
 
-    expect(
-      await gitlab({
-        projectId: "70936298",
-        host: "https://gitlab.example.com",
-      }).getHistoricalIncidents(),
-    ).toEqual([
+    const { incidents } = await load(
+      gitlab({ projectId: "70936298", host: "https://gitlab.example.com" }),
+    );
+    expect(incidents.filter((incident) => !incident.active)).toEqual([
       {
         id: "9",
         title: "Old incident",
@@ -119,7 +122,9 @@ describe("gitlab", () => {
       },
     ]);
 
-    const [url] = requestedUrls(fetchMock);
+    const url = requestedUrls(fetchMock).find(
+      (url) => url.searchParams.get("state") === "closed",
+    )!;
     expect(url.host).toBe("gitlab.example.com");
     expect(url.searchParams.get("updated_after")).toBe(
       "2024-05-18T00:00:00.000Z",
@@ -129,10 +134,29 @@ describe("gitlab", () => {
   test("encodes project paths", async () => {
     const fetchMock = mockFetch(() => []);
 
-    await gitlab({ projectId: "group/sub/project" }).getComponents();
+    await load(gitlab({ projectId: "group/sub/project" }));
 
     expect(requestedUrls(fetchMock)[0].pathname).toBe(
       "/api/v4/projects/group%2Fsub%2Fproject/issues",
     );
+  });
+
+  test("sends GITLAB_TOKEN at build time only", async () => {
+    const tokens = async (runtime: ProviderContext["runtime"]) => {
+      const fetchMock = mockFetch(route);
+      await load(gitlab({ projectId: "70936298" }), {
+        runtime,
+        env: { GITLAB_TOKEN: "secret" },
+      });
+      return fetchMock.mock.calls.map(
+        ([, init]) =>
+          (init?.headers as Record<string, string> | undefined)?.[
+            "PRIVATE-TOKEN"
+          ],
+      );
+    };
+
+    expect(await tokens("node")).toEqual(Array(3).fill("secret"));
+    expect(await tokens("browser")).toEqual(Array(3).fill(undefined));
   });
 });

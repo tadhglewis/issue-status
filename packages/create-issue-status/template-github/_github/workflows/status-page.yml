@@ -1,0 +1,55 @@
+# Builds the status page and deploys it to GitHub Pages whenever a status issue
+# changes, so the page stays current without calling GitHub from the browser.
+#
+# Setup: Settings → Pages → Source: "GitHub Actions".
+name: Status page
+
+on:
+  push:
+    branches: [main]
+  issues:
+    types: [opened, edited, closed, reopened, deleted, labeled, unlabeled]
+  workflow_dispatch:
+  # Uncomment to also rebuild on a timer, e.g. if your issues live in another repository.
+  # schedule:
+  #   - cron: "*/30 * * * *"
+
+# Only the newest build matters: cancel older ones still running.
+concurrency:
+  group: status-page
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      # Swap for your package manager (e.g. pnpm/action-setup + pnpm install).
+      - run: npm install
+      - run: npm run build
+        env:
+          # Read at build time only; it never reaches the page.
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/configure-pages@v6
+      - id: deployment
+        uses: actions/deploy-pages@v5

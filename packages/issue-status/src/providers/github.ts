@@ -1,4 +1,4 @@
-import type { IncidentType } from "../api/types";
+import type { IncidentType, ProviderContext } from "../api/types";
 import { defineProvider } from "./define";
 import {
   DEFAULT_HISTORY_DAYS,
@@ -30,6 +30,9 @@ const labelNames = (issue: GitHubIssue) =>
  * unauthenticated rate limit of 60 requests per hour: with 3 requests per page
  * load that is at most 18 requests an hour.
  *
+ * At build time a `GITHUB_TOKEN` environment variable is used when set, which raises
+ * the rate limit and allows private repositories. It never reaches the browser.
+ *
  * https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api
  */
 export const github = defineProvider(
@@ -43,7 +46,10 @@ export const github = defineProvider(
     /** How many days of closed incidents to show. Defaults to 14. */
     historyDays?: number;
   }) => {
-    const getIssues = async (params: Record<string, string>) => {
+    const getIssues = async (
+      context: ProviderContext,
+      params: Record<string, string>,
+    ) => {
       const url = new URL(
         `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/issues`,
       );
@@ -54,11 +60,16 @@ export const github = defineProvider(
         url.searchParams.set(key, value);
       }
 
+      const token =
+        context.runtime === "node" ? context.env.GITHUB_TOKEN : undefined;
+
       const issues = await fetchAllPages<GitHubIssue>(url.href, {
         headers: {
           Accept: "application/vnd.github+json",
           "X-GitHub-Api-Version": "2022-11-28",
+          ...(token && { Authorization: `Bearer ${token}` }),
         },
+        signal: context.signal,
       });
 
       // The issues API also returns pull requests.
@@ -66,9 +77,10 @@ export const github = defineProvider(
     };
 
     const getIncidents = async (
+      context: ProviderContext,
       state: "open" | "closed",
     ): Promise<IncidentType[]> => {
-      const issues = await getIssues({
+      const issues = await getIssues(context, {
         labels: "issue status,incident",
         state,
         ...(state === "closed" && { since: daysAgo(historyDays) }),
@@ -85,14 +97,23 @@ export const github = defineProvider(
     };
 
     return {
-      getComponents: async () =>
-        buildComponentHierarchy(
-          (await getIssues({ labels: "issue status,component" })).map(
-            (issue) => ({ ...issue, labels: labelNames(issue) }),
+      load: async (context) => {
+        const [componentIssues, open, closed] = await Promise.all([
+          getIssues(context, { labels: "issue status,component" }),
+          getIncidents(context, "open"),
+          getIncidents(context, "closed"),
+        ]);
+
+        return {
+          components: buildComponentHierarchy(
+            componentIssues.map((issue) => ({
+              ...issue,
+              labels: labelNames(issue),
+            })),
           ),
-        ),
-      getIncidents: () => getIncidents("open"),
-      getHistoricalIncidents: () => getIncidents("closed"),
+          incidents: [...open, ...closed],
+        };
+      },
       cacheTime: 10 * 60 * 1000,
     };
   },

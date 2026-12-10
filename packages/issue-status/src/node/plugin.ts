@@ -11,7 +11,12 @@ import {
   type PluginOption,
   type ResolvedConfig,
 } from "vite";
-import type { IssueStatusConfig } from "../api/types";
+import { loadSnapshot, resolveRenderMode } from "../api/snapshot";
+import type {
+  IssueStatusConfig,
+  RenderMode,
+  StatusSnapshot,
+} from "../api/types";
 
 export type IssueStatusPluginOptions = {
   /**
@@ -52,6 +57,8 @@ const MIME_TYPES: Record<string, string> = {
 
 export const VIRTUAL_CONFIG_ID = "virtual:issue-status/config";
 const RESOLVED_VIRTUAL_CONFIG_ID = "\0" + VIRTUAL_CONFIG_ID;
+export const VIRTUAL_SNAPSHOT_ID = "virtual:issue-status/snapshot";
+const RESOLVED_VIRTUAL_SNAPSHOT_ID = "\0" + VIRTUAL_SNAPSHOT_ID;
 const ENTRY_ID = "/@issue-status/main.tsx";
 
 /** This package's root, whether running from dist/ or src/node/. */
@@ -100,6 +107,7 @@ type Asset = {
 type Loaded = {
   configFile: string;
   config: IssueStatusConfig;
+  render: RenderMode;
   dependencies: string[];
   logo?: Asset;
   favicon?: Asset;
@@ -190,10 +198,16 @@ const loadIssueStatusConfig = async (
       `[issue-status] \`provider\` is required in ${configFile}.`,
     );
   }
+  if (typeof config.provider.load !== "function") {
+    throw new Error(
+      `[issue-status] The provider in ${configFile} has no \`load()\` function. Providers now return all their data from one \`load()\` call: see "Custom providers" in the README.`,
+    );
+  }
 
   return {
     configFile,
     config,
+    render: resolveRenderMode(config.provider, config.render),
     dependencies: dependencies.map((dep) => path.resolve(root, dep)),
     logo: resolveAsset("logo", config.logo, configFile, publicDir),
     favicon: resolveAsset("favicon", config.favicon, configFile, publicDir),
@@ -207,6 +221,42 @@ const publicUrl = (asset: Asset, publicDir: string) =>
 const corePlugin = (options: IssueStatusPluginOptions): Plugin => {
   let resolved: ResolvedConfig;
   let loaded: Loaded;
+  /** The snapshot inlined into the page, if any, for status.json. */
+  let snapshot: StatusSnapshot | undefined;
+
+  /** Fetches the build-time snapshot, or undefined if this page doesn't get one. */
+  const fetchSnapshot = async (): Promise<StatusSnapshot | undefined> => {
+    const { render, config } = loaded;
+
+    // Hybrid pages fetch in the browser anyway, so dev skips the extra request.
+    if (
+      render === "client" ||
+      (render === "hybrid" && resolved.command === "serve")
+    ) {
+      return undefined;
+    }
+
+    try {
+      return await loadSnapshot(config.provider, {
+        runtime: "node",
+        env: process.env,
+      });
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+
+      if (render === "static") {
+        throw new Error(
+          `[issue-status] Couldn't load status data at build time (render: "static"): ${reason}`,
+          { cause: error },
+        );
+      }
+
+      resolved.logger.warn(
+        `[issue-status] Couldn't load status data at build time, so the page will load it in the browser instead: ${reason}`,
+      );
+      return undefined;
+    }
+  };
 
   return {
     name: "issue-status",
@@ -249,17 +299,37 @@ const corePlugin = (options: IssueStatusPluginOptions): Plugin => {
 
     resolveId(id) {
       if (id === VIRTUAL_CONFIG_ID) return RESOLVED_VIRTUAL_CONFIG_ID;
+      if (id === VIRTUAL_SNAPSHOT_ID) return RESOLVED_VIRTUAL_SNAPSHOT_ID;
       if (id === ENTRY_ID) return appEntry;
       // Vite's default build input is <root>/index.html, which we provide virtually.
       if (id === path.join(resolved.root, "index.html")) return id;
     },
 
-    load(id) {
+    async load(id) {
+      if (id === RESOLVED_VIRTUAL_SNAPSHOT_ID) {
+        snapshot = await fetchSnapshot();
+        return `export default ${snapshot ? JSON.stringify(snapshot) : "undefined"};`;
+      }
+
       if (id === RESOLVED_VIRTUAL_CONFIG_ID) {
-        const { configFile, logo } = loaded;
-        const lines = [
-          `import config from ${JSON.stringify(normalizePath(configFile))};`,
-        ];
+        const { configFile, config, render, logo } = loaded;
+        const meta = JSON.stringify({
+          name: config.name,
+          description: config.description,
+          render,
+        });
+        const lines: string[] = [];
+
+        // Static pages never call the provider, so the config file (and any secrets
+        // or server-only code it uses) stays out of the bundle.
+        if (render === "static") {
+          lines.push(`const provider = undefined;`);
+        } else {
+          lines.push(
+            `import config from ${JSON.stringify(normalizePath(configFile))};`,
+            `const provider = config.provider;`,
+          );
+        }
 
         if (logo && !logo.public) {
           lines.push(
@@ -273,12 +343,22 @@ const corePlugin = (options: IssueStatusPluginOptions): Plugin => {
           lines.push(`const logo = undefined;`);
         }
 
-        lines.push(`export default { ...config, logo, favicon: undefined };`);
+        lines.push(`export default { ...${meta}, logo, provider };`);
         return lines.join("\n");
       }
 
       if (id === path.join(resolved.root, "index.html")) {
         return INDEX_HTML;
+      }
+    },
+
+    generateBundle() {
+      if (snapshot && loaded.config.statusJson !== false) {
+        this.emitFile({
+          type: "asset",
+          fileName: "status.json",
+          source: JSON.stringify(snapshot, null, 2) + "\n",
+        });
       }
     },
 
@@ -345,6 +425,15 @@ const corePlugin = (options: IssueStatusPluginOptions): Plugin => {
         const url = req.url?.split("?")[0];
         if (req.method !== "GET" || (url !== "/" && url !== "/index.html")) {
           return next();
+        }
+
+        // Static pages get their data at "build" time: refetch it on every page load.
+        if (loaded.render === "static") {
+          const { moduleGraph } = server.environments.client;
+          const module = moduleGraph.getModuleById(
+            RESOLVED_VIRTUAL_SNAPSHOT_ID,
+          );
+          if (module) moduleGraph.invalidateModule(module);
         }
 
         try {

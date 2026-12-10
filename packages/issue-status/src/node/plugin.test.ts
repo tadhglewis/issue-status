@@ -23,6 +23,38 @@ const buildAt = (root: string) =>
     plugins: [issueStatus()],
   });
 
+/** Edits the fixture's config file in place. */
+const editConfig = (root: string, edit: (source: string) => string) => {
+  const file = path.join(root, "issue-status.config.ts");
+  fs.writeFileSync(file, edit(fs.readFileSync(file, "utf8")));
+};
+
+const withRender = (render: string) => (source: string) =>
+  source.replace("provider: {", `render: "${render}",\n  provider: {`);
+
+const failingProvider = (source: string) =>
+  source.replace("return {", `throw new Error("API down");\n      return {`);
+
+/** All built JavaScript, concatenated. */
+const builtJs = (root: string) => {
+  const dir = path.join(root, "dist/assets");
+  return fs
+    .readdirSync(dir)
+    .filter((file) => file.endsWith(".js"))
+    .map((file) => fs.readFileSync(path.join(dir, file), "utf8"))
+    .join("\n");
+};
+
+/** Matches the snapshot's generatedAt, which only exists in the bundle when inlined. */
+const INLINED_SNAPSHOT = /\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z/;
+
+const statusJson = (root: string) => {
+  const file = path.join(root, "dist/status.json");
+  return fs.existsSync(file)
+    ? JSON.parse(fs.readFileSync(file, "utf8"))
+    : undefined;
+};
+
 afterEach(() => {
   for (const dir of tmpDirs.splice(0)) fs.rmSync(dir, { recursive: true });
 });
@@ -49,12 +81,11 @@ describe("issueStatus plugin", () => {
 
   test("hashes a favicon referenced from the config", async () => {
     const root = copyFixture();
-    const configFile = path.join(root, "issue-status.config.ts");
-    fs.writeFileSync(
-      configFile,
-      fs
-        .readFileSync(configFile, "utf8")
-        .replace(`logo: "./assets/logo.svg",`, `favicon: "./assets/logo.svg",`),
+    editConfig(root, (source) =>
+      source.replace(
+        `logo: "./assets/logo.svg",`,
+        `favicon: "./assets/logo.svg",`,
+      ),
     );
 
     await buildAt(root);
@@ -79,5 +110,84 @@ describe("issueStatus plugin", () => {
     tmpDirs.push(root);
 
     await expect(buildAt(root)).rejects.toThrow(/No config file found/);
+  });
+
+  test("fails clearly for a provider without load()", async () => {
+    const root = copyFixture();
+    editConfig(root, (source) =>
+      source.replace("load: () => {", "getComponents: () => {"),
+    );
+
+    await expect(buildAt(root)).rejects.toThrow(/has no `load\(\)` function/);
+  });
+
+  describe("render modes", () => {
+    test("hybrid (default) inlines the snapshot, keeps the provider and writes status.json", async () => {
+      const root = copyFixture();
+      await buildAt(root);
+
+      const js = builtJs(root);
+      expect(js).toMatch(INLINED_SNAPSHOT);
+      expect(js).toContain("server-only-provider-code");
+      expect(statusJson(root)).toMatchObject({
+        schemaVersion: 1,
+        generatedAt: expect.any(String),
+        components: [{ id: "1", name: "Fixture API", status: "operational" }],
+        incidents: [],
+      });
+    }, 30_000);
+
+    test("hybrid falls back to fetching in the browser when the build-time fetch fails", async () => {
+      const root = copyFixture();
+      editConfig(root, failingProvider);
+      await buildAt(root);
+
+      const js = builtJs(root);
+      expect(js).not.toMatch(INLINED_SNAPSHOT);
+      expect(js).toContain("server-only-provider-code");
+      expect(statusJson(root)).toBeUndefined();
+    }, 30_000);
+
+    test("static inlines the snapshot and leaves the provider out of the bundle", async () => {
+      const root = copyFixture();
+      editConfig(root, withRender("static"));
+      await buildAt(root);
+
+      const js = builtJs(root);
+      expect(js).toMatch(INLINED_SNAPSHOT);
+      expect(js).toContain("Fixture API");
+      expect(js).not.toContain("server-only-provider-code");
+      expect(statusJson(root)?.components).toHaveLength(1);
+    }, 30_000);
+
+    test("static fails the build when the provider fails", async () => {
+      const root = copyFixture();
+      editConfig(root, (source) =>
+        failingProvider(withRender("static")(source)),
+      );
+
+      await expect(buildAt(root)).rejects.toThrow(
+        /Couldn't load status data at build time \(render: "static"\): API down/,
+      );
+    }, 30_000);
+
+    test("client fetches only in the browser", async () => {
+      const root = copyFixture();
+      editConfig(root, withRender("client"));
+      await buildAt(root);
+
+      expect(builtJs(root)).not.toMatch(INLINED_SNAPSHOT);
+      expect(statusJson(root)).toBeUndefined();
+    }, 30_000);
+
+    test("statusJson: false skips status.json", async () => {
+      const root = copyFixture();
+      editConfig(root, (source) =>
+        source.replace("provider: {", "statusJson: false,\n  provider: {"),
+      );
+      await buildAt(root);
+
+      expect(statusJson(root)).toBeUndefined();
+    }, 30_000);
   });
 });

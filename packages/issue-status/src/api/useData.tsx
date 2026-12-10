@@ -1,38 +1,21 @@
 import { useQuery } from "@tanstack/react-query";
 import config from "../config";
+import { loadSnapshot } from "./snapshot";
 
-export const useComponents = () => {
-  return useQuery({
-    queryKey: ["components"],
-    queryFn: () => config.provider.getComponents(),
-  });
-};
-
-export const useIncidents = () => {
-  return useQuery({
-    queryKey: ["incidents"],
-    queryFn: () => config.provider.getIncidents(),
-  });
-};
-
-export const useHistoricalIncidents = () => {
-  return useQuery({
-    queryKey: ["historicalIncidents"],
-    queryFn: () => config.provider.getHistoricalIncidents(),
-  });
-};
+export const SNAPSHOT_QUERY_KEY = ["snapshot"];
 
 export const useData = () => {
-  const components = useComponents();
-  const incidents = useIncidents();
-  const historicalIncidents = useHistoricalIncidents();
+  const { provider } = config;
 
-  const loading =
-    components.isLoading ||
-    incidents.isLoading ||
-    historicalIncidents.isLoading;
+  const { data, isLoading } = useQuery({
+    queryKey: SNAPSHOT_QUERY_KEY,
+    queryFn: ({ signal }) =>
+      loadSnapshot(provider!, { runtime: "browser", env: {}, signal }),
+    // In static mode there is no provider: the build-time snapshot is all there is.
+    enabled: Boolean(provider),
+  });
 
-  if (loading) {
+  if (isLoading) {
     return {
       loading: true as const,
       components: undefined,
@@ -41,10 +24,12 @@ export const useData = () => {
     };
   }
 
+  const incidents = data?.incidents ?? [];
+
   return {
     loading: false as const,
-    components: components.data || [],
-    incidents: incidents.data || [],
-    historicalIncidents: historicalIncidents.data || [],
+    components: data?.components ?? [],
+    incidents: incidents.filter((incident) => incident.active),
+    historicalIncidents: incidents.filter((incident) => !incident.active),
   };
 };

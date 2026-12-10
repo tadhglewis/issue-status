@@ -23,6 +23,7 @@ export default defineConfig({
       },
     ],
     incidents: [],
-    historicalIncidents: [],
   }),
+  // The data lives in this file, so there's nothing to fetch in the browser.
+  render: "static",
 });

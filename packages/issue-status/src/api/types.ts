@@ -22,34 +22,62 @@ export type IncidentType = {
   createdAt: string;
 };
 
-export type Data =
-  | {
-      loading: true;
-      components: undefined;
-      incidents: undefined;
-      historicalIncidents: undefined;
-    }
-  | {
-      components: ComponentType[];
-      incidents: IncidentType[];
-      historicalIncidents: IncidentType[];
-      loading: false;
-    };
+/** The status data a provider returns. */
+export type StatusData = {
+  /** Components and their current status. */
+  components: ComponentType[];
+  /** Ongoing incidents and maintenance (`active: true`) plus recently resolved ones. */
+  incidents: IncidentType[];
+};
+
+/**
+ * A point-in-time copy of a status page's data. This is what the page renders,
+ * what static builds inline, and what `status.json` contains.
+ *
+ * Fields may be added within a schema version; removing or changing one bumps it.
+ */
+export type StatusSnapshot = StatusData & {
+  schemaVersion: 1;
+  /** ISO time the data was read from the provider. */
+  generatedAt: string;
+};
+
+export type Runtime = "node" | "browser";
+
+/** Passed to {@link Provider.load} on every call. */
+export type ProviderContext = {
+  /** Where the provider is running: `node` at build time, `browser` on the page. */
+  runtime: Runtime;
+  /**
+   * Environment variables. Populated from `process.env` at build time and empty in
+   * the browser, so secrets read from here never end up in the page.
+   */
+  env: Record<string, string | undefined>;
+  signal?: AbortSignal;
+};
 
 /**
  * The data source behind a status page. Create one with `defineProvider`.
  * Keep implementations to `fetch` and plain data so they can run anywhere.
  */
 export type Provider = {
-  /** Components and their current status. */
-  getComponents: () => Promise<ComponentType[]> | ComponentType[];
-  /** Ongoing incidents and scheduled maintenance. */
-  getIncidents: () => Promise<IncidentType[]> | IncidentType[];
-  /** Recently resolved incidents. */
-  getHistoricalIncidents: () => Promise<IncidentType[]> | IncidentType[];
-  /** How long (ms) the browser caches responses before refetching. */
+  /** Reads the current components and incidents. */
+  load: (context: ProviderContext) => Promise<StatusData> | StatusData;
+  /** Where this provider can run. Defaults to both. */
+  runtimes?: Runtime[];
+  /** How long (ms) the browser treats data as fresh before refetching. */
   cacheTime?: number;
 };
+
+/**
+ * When the provider is called.
+ *
+ * - `client`: in the visitor's browser on every page load.
+ * - `static`: once, at build time. The data is inlined into the page and nothing is fetched at runtime.
+ * - `hybrid`: at build time for an instant first paint, then refreshed in the browser
+ *   once the data is older than the provider's `cacheTime`.
+ */
+export type RenderMode = "client" | "static" | "hybrid";
 
 export type IssueStatusConfig = {
   /** Status page name, used for the page title and as the header when there's no logo. */
@@ -67,13 +95,25 @@ export type IssueStatusConfig = {
    */
   logo?: string;
   provider: Provider;
+  /**
+   * When the provider is called: `client`, `static` or `hybrid`. Defaults to `hybrid`,
+   * or to the one mode the provider's `runtimes` allow.
+   */
+  render?: RenderMode;
+  /**
+   * Write the build-time snapshot to `status.json` next to the page, for other tools
+   * to read. Defaults to `true`. Has no effect in `client` mode.
+   */
+  statusJson?: boolean;
 };
 
-/** The config as the browser app receives it: `logo` is a URL, `favicon` is handled in the HTML. */
-export type ResolvedIssueStatusConfig = Omit<
-  IssueStatusConfig,
-  "logo" | "favicon"
-> & {
+/** The config as the browser app receives it. */
+export type ResolvedIssueStatusConfig = {
+  name: string;
+  description?: string;
+  /** URL of the logo. The favicon is handled in the HTML. */
   logo?: string;
-  favicon?: undefined;
+  render: RenderMode;
+  /** Absent in `static` mode, where the provider never reaches the browser. */
+  provider?: Provider;
 };

@@ -64,8 +64,34 @@ export default defineConfig({
 | `logo`        | Path relative to the config file. Bundled and hashed. Defaults to `public/logo.*` if present, otherwise `name` is shown. |
 | `favicon`     | Path relative to the config file. Bundled and hashed. Defaults to `public/favicon.*` if present.                         |
 | `provider`    | Where the data comes from. See [providers](#providers).                                                                  |
+| `render`      | When the provider is called: `"hybrid"` (default), `"static"` or `"client"`. See [rendering](#rendering).                |
+| `statusJson`  | Write the build-time data to `status.json` next to the page. Defaults to `true`.                                         |
 
 The build fails with a clear error if `logo` or `favicon` points to a missing file.
+
+### Rendering
+
+`render` decides when the provider is called. Every mode builds a static site you can host anywhere.
+
+| Mode               | Provider runs                      | Good for                                                                                                                                                                                                                                                                                |
+| ------------------ | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `hybrid` (default) | At build time, then in the browser | Instant first paint from the build-time data, refreshed in the browser once it's older than the provider's cache time. If the build-time fetch fails, the page falls back to `client`.                                                                                                  |
+| `static`           | At build time only                 | Pages that keep working when the provider's API is down or rate limited. The provider and its code never reach the browser, so it can read secrets from environment variables. Rebuild to update (see [rebuilding on changes](#rebuilding-on-changes)). A failed fetch fails the build. |
+| `client`           | In the browser only                | Hosting that can't rebuild on changes.                                                                                                                                                                                                                                                  |
+
+In `static` and `hybrid` modes the build also writes the data to `dist/status.json` (a [`StatusSnapshot`](./packages/issue-status/src/api/types.ts)), for other tools to read. Set `statusJson: false` to skip it.
+
+The `github` and `gitlab` providers read `GITHUB_TOKEN` or `GITLAB_TOKEN` from the environment at build time, which raises rate limits and allows private repositories. Tokens are never sent from the browser, so a private repository needs `render: "static"`.
+
+### Rebuilding on changes
+
+With `render: "static"` (or for fresher first paints with `hybrid`), rebuild the page whenever an incident changes. The GitHub template from `pnpm create issue-status` includes a workflow, [`.github/workflows/status-page.yml`](./packages/create-issue-status/template-github/_github/workflows/status-page.yml), that rebuilds and deploys to GitHub Pages when an issue in the repository is opened, edited, labelled or closed. To use it:
+
+1. Keep the status issues in the same repository as the status page, or see below.
+2. In the repository settings, under **Pages**, set the source to **GitHub Actions**.
+3. Push to `main`.
+
+If your issues live in another repository, trigger the workflow from there with a [`repository_dispatch`](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#repository_dispatch) event, or uncomment the `schedule` trigger to rebuild on a timer.
 
 ### Customising Vite
 
@@ -203,6 +229,7 @@ export default defineConfig({
         status: "degradedPerformance",
       },
     ],
+    // Active incidents and maintenance first, then resolved ones (`active: false`).
     incidents: [
       {
         id: "1",
@@ -213,8 +240,6 @@ export default defineConfig({
         scheduled: false,
         active: true,
       },
-    ],
-    historicalIncidents: [
       {
         id: "2",
         title: "Database Maintenance",
@@ -230,16 +255,21 @@ export default defineConfig({
 
 ### Custom providers
 
-A provider is a set of functions returning plain data. Use `defineProvider` to create one. Stick to `fetch` and plain objects (no React or browser-only APIs) so a provider works wherever it runs.
+A provider has one `load()` function that returns `{ components, incidents }`. Use `defineProvider` to create one. Stick to `fetch` and plain objects (no React, DOM or Node-only APIs) so a provider works at build time and in the browser.
 
 ```typescript
 import { defineConfig, defineProvider } from "issue-status";
 
 const myProvider = defineProvider(({ url }: { url: string }) => ({
-  getComponents: async () => (await fetch(`${url}/components`)).json(),
-  getIncidents: async () => (await fetch(`${url}/incidents`)).json(),
-  getHistoricalIncidents: async () => (await fetch(`${url}/history`)).json(),
-  cacheTime: 60 * 1000, // optional, ms to cache responses in the browser
+  load: async ({ runtime, env, signal }) => {
+    // `env` holds environment variables at build time and is empty in the browser.
+    const headers =
+      runtime === "node" ? { Authorization: `Bearer ${env.MY_API_KEY}` } : {};
+    const response = await fetch(url, { headers, signal });
+    return response.json(); // { components: [...], incidents: [...] }
+  },
+  cacheTime: 60 * 1000, // optional, ms the browser treats data as fresh
+  runtimes: ["node"], // optional, where it can run; this one needs a secret, so build time only
 }));
 
 export default defineConfig({
