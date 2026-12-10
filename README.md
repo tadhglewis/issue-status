@@ -64,7 +64,7 @@ export default defineConfig({
 | `logo`        | Path relative to the config file. Bundled and hashed. Defaults to `public/logo.*` if present, otherwise `name` is shown. |
 | `favicon`     | Path relative to the config file. Bundled and hashed. Defaults to `public/favicon.*` if present.                         |
 | `provider`    | Where the data comes from. See [providers](#providers).                                                                  |
-| `render`      | When the provider is called: `"hybrid"` (default), `"static"` or `"client"`. See [rendering](#rendering).                |
+| `render`      | When the provider is called: `"client"` (default), `"hybrid"` or `"static"`. See [rendering](#rendering).                |
 | `statusJson`  | Write the build-time data to `status.json` next to the page. Defaults to `true`.                                         |
 
 The build fails with a clear error if `logo` or `favicon` points to a missing file.
@@ -73,11 +73,11 @@ The build fails with a clear error if `logo` or `favicon` points to a missing fi
 
 `render` decides when the provider is called. Every mode builds a static site you can host anywhere.
 
-| Mode               | Provider runs                      | Good for                                                                                                                                                                                                                                                                                |
-| ------------------ | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `hybrid` (default) | At build time, then in the browser | Instant first paint from the build-time data, refreshed in the browser once it's older than the provider's cache time. If the build-time fetch fails, the page falls back to `client`.                                                                                                  |
-| `static`           | At build time only                 | Pages that keep working when the provider's API is down or rate limited. The provider and its code never reach the browser, so it can read secrets from environment variables. Rebuild to update (see [rebuilding on changes](#rebuilding-on-changes)). A failed fetch fails the build. |
-| `client`           | In the browser only                | Hosting that can't rebuild on changes.                                                                                                                                                                                                                                                  |
+| Mode               | Provider runs                    | Good for                                                                                                                                                                                                                                                                                                                             |
+| ------------------ | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `client` (default) | In the browser only              | Any hosting. Data is always live, and the page shows a loading state until it arrives.                                                                                                                                                                                                                                               |
+| `hybrid`           | At build time and in the browser | Pages rebuilt when incidents change. Build-time data younger than the provider's cache time shows instantly. Older data is never shown as current: the page fetches live data, and falls back to the build-time data, marked with its time, only if that fetch fails. If the build-time fetch fails, the page behaves like `client`. |
+| `static`           | At build time only               | Pages rebuilt when incidents change that should keep working when the provider's API is down or rate limited. The provider never reaches the browser, so it can read secrets from environment variables. The page shows when its data was fetched. A failed fetch fails the build.                                                   |
 
 In `static` and `hybrid` modes the build also writes the data to `dist/status.json` (a [`StatusSnapshot`](./packages/issue-status/src/api/types.ts)), for other tools to read. Set `statusJson: false` to skip it.
 
@@ -85,7 +85,7 @@ The `github` and `gitlab` providers read `GITHUB_TOKEN` or `GITLAB_TOKEN` from t
 
 ### Rebuilding on changes
 
-With `render: "static"` (or for fresher first paints with `hybrid`), rebuild the page whenever an incident changes. The GitHub template from `pnpm create issue-status` includes a workflow, [`.github/workflows/status-page.yml`](./packages/create-issue-status/template-github/_github/workflows/status-page.yml), that rebuilds and deploys to GitHub Pages when an issue in the repository is opened, edited, labelled or closed. To use it:
+`static` and `hybrid` pages are only as fresh as their last build, so rebuild the page whenever an incident changes. The GitHub template from `pnpm create issue-status` includes a workflow, [`.github/workflows/status-page.yml`](./packages/create-issue-status/template-github/_github/workflows/status-page.yml), that rebuilds and deploys to GitHub Pages when an issue in the repository is opened, edited, labelled or closed. To use it:
 
 1. Keep the status issues in the same repository as the status page, or see below.
 2. In the repository settings, under **Pages**, set the source to **GitHub Actions**.

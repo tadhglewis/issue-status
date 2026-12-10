@@ -12,5 +12,7 @@
   "operational": "Operational",
   "degraded_performance": "Degraded Performance",
   "major_outage": "Major Outage",
-  "unknown": "Unknown"
+  "unknown": "Unknown",
+  "updated_at": "Updated {{time}}",
+  "showing_saved_data": "Couldn't load the latest status. Showing data from {{time}}."
 }

@@ -1,23 +1,9 @@
 import { lazy, Suspense } from "react";
 import { useTranslation } from "react-i18next";
 import type { IncidentType } from "../api/types";
+import { formatDate } from "../formatDate";
 
 const Markdown = lazy(() => import("./Markdown"));
-
-const formatDate = (date: string, locale?: string) => {
-  const options: Intl.DateTimeFormatOptions = {
-    month: "long",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  };
-  try {
-    return new Intl.DateTimeFormat(locale, options).format(new Date(date));
-  } catch {
-    // Unknown locale tag: fall back to the browser default.
-    return new Intl.DateTimeFormat(undefined, options).format(new Date(date));
-  }
-};
 
 export const Incident = ({
   title,

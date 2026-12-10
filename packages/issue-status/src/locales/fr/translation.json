@@ -12,5 +12,7 @@
   "operational": "Opérationnel",
   "degraded_performance": "Performance Dégradée",
   "major_outage": "Panne Majeure",
-  "unknown": "Inconnu"
+  "unknown": "Inconnu",
+  "updated_at": "Mis à jour le {{time}}",
+  "showing_saved_data": "Impossible de charger le dernier statut. Données affichées du {{time}}."
 }

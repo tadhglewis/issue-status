@@ -14,10 +14,17 @@ const queryClient = new QueryClient({
   },
 });
 
-// Seed the build-time snapshot, dated when it was fetched. Hybrid pages render it
-// immediately and refetch only once it is older than the provider's cacheTime.
-// A newer copy in localStorage still wins when it is restored.
-if (buildSnapshot) {
+// Seed the build-time snapshot, dated when it was fetched. Static pages always
+// show it. Hybrid pages show it only while it is younger than the provider's
+// cacheTime (useData falls back to older data when the live fetch fails). A newer
+// copy in localStorage still wins when it is restored.
+const seedSnapshot =
+  buildSnapshot &&
+  (!config.provider ||
+    Date.now() - Date.parse(buildSnapshot.generatedAt) <
+      (config.provider.cacheTime ?? 0));
+
+if (buildSnapshot && seedSnapshot) {
   queryClient.setQueryData(SNAPSHOT_QUERY_KEY, buildSnapshot, {
     updatedAt: Date.parse(buildSnapshot.generatedAt),
   });

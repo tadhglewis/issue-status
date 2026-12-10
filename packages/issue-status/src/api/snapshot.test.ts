@@ -47,8 +47,8 @@ describe("resolveRenderMode", () => {
     runtimes,
   });
 
-  test("defaults to hybrid, or the one mode the provider supports", () => {
-    expect(resolveRenderMode(provider(), undefined)).toBe("hybrid");
+  test("defaults to client, or static for build-time-only providers", () => {
+    expect(resolveRenderMode(provider(), undefined)).toBe("client");
     expect(resolveRenderMode(provider(["node"]), undefined)).toBe("static");
     expect(resolveRenderMode(provider(["browser"]), undefined)).toBe("client");
   });

@@ -6,7 +6,7 @@
 Static and hybrid rendering, with one provider contract.
 
 - **Breaking:** a provider is now a single `load(context)` function that returns `{ components, incidents }`, instead of `getComponents`, `getIncidents` and `getHistoricalIncidents`. Resolved incidents go in `incidents` with `active: false`. The `staticProvider` options change the same way: drop `historicalIncidents` and add those incidents to `incidents`.
-- New `render` option: `"hybrid"` (default) fetches at build time for an instant first paint, then refreshes in the browser; `"static"` fetches only at build time and leaves the provider out of the page; `"client"` fetches only in the browser, as before.
+- New `render` option. `"client"` (default) fetches in the browser, as before. `"hybrid"` also fetches at build time: data younger than the provider's cache time shows instantly, and older data is only shown, marked with its time, when the live fetch fails. `"static"` fetches only at build time, leaves the provider out of the page and shows when the data was fetched.
 - Static and hybrid builds write the data to `status.json`, a versioned `StatusSnapshot`. Turn it off with `statusJson: false`.
 - The `github` and `gitlab` providers use `GITHUB_TOKEN` or `GITLAB_TOKEN` at build time, which raises rate limits and allows private repositories. Tokens never reach the browser.
 - New exports: `loadSnapshot` and the `StatusSnapshot`, `StatusData`, `ProviderContext`, `RenderMode` and `Runtime` types.

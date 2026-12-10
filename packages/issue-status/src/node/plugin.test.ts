@@ -122,8 +122,9 @@ describe("issueStatus plugin", () => {
   });
 
   describe("render modes", () => {
-    test("hybrid (default) inlines the snapshot, keeps the provider and writes status.json", async () => {
+    test("hybrid inlines the snapshot, keeps the provider and writes status.json", async () => {
       const root = copyFixture();
+      editConfig(root, withRender("hybrid"));
       await buildAt(root);
 
       const js = builtJs(root);
@@ -139,7 +140,9 @@ describe("issueStatus plugin", () => {
 
     test("hybrid falls back to fetching in the browser when the build-time fetch fails", async () => {
       const root = copyFixture();
-      editConfig(root, failingProvider);
+      editConfig(root, (source) =>
+        failingProvider(withRender("hybrid")(source)),
+      );
       await buildAt(root);
 
       const js = builtJs(root);
@@ -171,9 +174,8 @@ describe("issueStatus plugin", () => {
       );
     }, 30_000);
 
-    test("client fetches only in the browser", async () => {
+    test("client (default) fetches only in the browser", async () => {
       const root = copyFixture();
-      editConfig(root, withRender("client"));
       await buildAt(root);
 
       expect(builtJs(root)).not.toMatch(INLINED_SNAPSHOT);
@@ -183,7 +185,10 @@ describe("issueStatus plugin", () => {
     test("statusJson: false skips status.json", async () => {
       const root = copyFixture();
       editConfig(root, (source) =>
-        source.replace("provider: {", "statusJson: false,\n  provider: {"),
+        withRender("static")(source).replace(
+          "provider: {",
+          "statusJson: false,\n  provider: {",
+        ),
       );
       await buildAt(root);
 

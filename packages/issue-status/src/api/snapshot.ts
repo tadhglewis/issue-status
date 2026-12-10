@@ -59,6 +59,5 @@ export const resolveRenderMode = (
     return render;
   }
 
-  if (node && browser) return "hybrid";
-  return node ? "static" : "client";
+  return browser ? "client" : "static";
 };

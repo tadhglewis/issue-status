@@ -12,5 +12,7 @@
   "operational": "Operationell",
   "degraded_performance": "Beeinträchtigte Leistung",
   "major_outage": "Großer Ausfall",
-  "unknown": "Unbekannt"
+  "unknown": "Unbekannt",
+  "updated_at": "Aktualisiert {{time}}",
+  "showing_saved_data": "Der aktuelle Status konnte nicht geladen werden. Angezeigt werden Daten vom {{time}}."
 }
