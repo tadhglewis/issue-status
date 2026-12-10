@@ -94,6 +94,7 @@ The data fetching is separated into so called _providers_. This allows you to sw
 - [GitHub](#github-provider) - powered by GitHub Issues
 - [GitLab](#gitlab-provider) - powered by GitLab Issues
 - [Static](#static-provider)
+- [Combine](#combine-provider) - several providers on one page
 - [Custom](#custom-provider)
 
 > [!NOTE]  
@@ -213,6 +214,34 @@ export default defineConfig({
   }),
 });
 ```
+
+### Combine Provider
+
+Shows data from several providers on one page. Pass an array to merge them into one list:
+
+```typescript
+import { combine, github, gitlab } from "issue-status/providers";
+
+export default defineConfig({
+  provider: combine([
+    github({ owner: "acme", repo: "api-status" }),
+    gitlab({ projectId: "123" }),
+  ]),
+});
+```
+
+Or pass an object to group each provider's components under a parent named by its key:
+
+```typescript
+provider: combine({
+  API: github({ owner: "acme", repo: "api-status" }),
+  Website: gitlab({ projectId: "123" }),
+}),
+```
+
+A group shows the worst status of its components. Components that already have children are flattened into the group as `Parent > Child`.
+
+Incidents from every provider are listed together, newest first. If any provider fails to load, the page shows an error rather than a partial status.
 
 ### Custom Provider
 
