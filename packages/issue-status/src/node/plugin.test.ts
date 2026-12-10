@@ -128,37 +128,17 @@ describe("issueStatus plugin", () => {
   });
 
   describe("render modes", () => {
-    test("hybrid inlines the snapshot, keeps the provider and writes status.json", async () => {
+    test("static inlines the snapshot, leaves the provider out of the bundle and writes status.json", async () => {
       const root = copyFixture();
-      editConfig(root, withRender("hybrid"));
+      editConfig(root, withRender("static"));
       await buildAt(root);
 
-      expect(builtJs(root)).toContain("server-only-provider-code");
       expect(inlinedSnapshot(root)).toEqual(statusJson(root));
       expect(statusJson(root)).toMatchObject({
         schemaVersion: 1,
         generatedAt: expect.any(String),
-        components: [{ id: "1", name: "Fixture API", status: "operational" }],
         incidents: [],
       });
-    }, 30_000);
-
-    test("hybrid falls back to fetching in the browser when the build-time fetch fails", async () => {
-      const root = copyFixture();
-      editConfig(root, (source) =>
-        failingProvider(withRender("hybrid")(source)),
-      );
-      await buildAt(root);
-
-      expect(builtJs(root)).toContain("server-only-provider-code");
-      expect(inlinedSnapshot(root)).toBeUndefined();
-      expect(statusJson(root)).toBeUndefined();
-    }, 30_000);
-
-    test("static inlines the snapshot and leaves the provider out of the bundle", async () => {
-      const root = copyFixture();
-      editConfig(root, withRender("static"));
-      await buildAt(root);
 
       expect(builtJs(root)).not.toContain("server-only-provider-code");
       expect(inlinedSnapshot(root)?.components).toEqual([
@@ -182,6 +162,7 @@ describe("issueStatus plugin", () => {
       const root = copyFixture();
       await buildAt(root);
 
+      expect(builtJs(root)).toContain("server-only-provider-code");
       expect(inlinedSnapshot(root)).toBeUndefined();
       expect(statusJson(root)).toBeUndefined();
     }, 30_000);

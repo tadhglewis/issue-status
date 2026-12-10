@@ -226,14 +226,7 @@ const corePlugin = (options: IssueStatusPluginOptions): Plugin => {
   /** Fetches the build-time snapshot, or undefined if this page doesn't get one. */
   const fetchSnapshot = async (): Promise<StatusSnapshot | undefined> => {
     const { render, config } = loaded;
-
-    // Hybrid pages fetch in the browser anyway, so dev skips the extra request.
-    if (
-      render === "client" ||
-      (render === "hybrid" && resolved.command === "serve")
-    ) {
-      return undefined;
-    }
+    if (render !== "static") return undefined;
 
     try {
       return await loadSnapshot(config.provider, {
@@ -242,18 +235,10 @@ const corePlugin = (options: IssueStatusPluginOptions): Plugin => {
       });
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
-
-      if (render === "static") {
-        throw new Error(
-          `[issue-status] Couldn't load status data at build time (render: "static"): ${reason}`,
-          { cause: error },
-        );
-      }
-
-      resolved.logger.warn(
-        `[issue-status] Couldn't load status data at build time, so the page will load it in the browser instead: ${reason}`,
+      throw new Error(
+        `[issue-status] Couldn't load status data at build time (render: "static"): ${reason}`,
+        { cause: error },
       );
-      return undefined;
     }
   };
 

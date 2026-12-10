@@ -64,7 +64,7 @@ export default defineConfig({
 | `logo`        | Path relative to the config file. Bundled and hashed. Defaults to `public/logo.*` if present, otherwise `name` is shown. |
 | `favicon`     | Path relative to the config file. Bundled and hashed. Defaults to `public/favicon.*` if present.                         |
 | `provider`    | Where the data comes from. See [providers](#providers).                                                                  |
-| `render`      | When the provider is called: `"client"` (default), `"hybrid"` or `"static"`. See [rendering](#rendering).                |
+| `render`      | When the provider is called: `"client"` (default) or `"static"`. See [rendering](#rendering).                            |
 | `statusJson`  | Write the build-time data to `status.json` next to the page. Defaults to `true`.                                         |
 
 The build fails with a clear error if `logo` or `favicon` points to a missing file.
@@ -73,25 +73,14 @@ The build fails with a clear error if `logo` or `favicon` points to a missing fi
 
 `render` decides when the provider is called. Every mode builds a static site you can host anywhere.
 
-| Mode               | Provider runs                    | Good for                                                                                                                                                                                                                                                                                                                             |
-| ------------------ | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `client` (default) | In the browser only              | Any hosting. Data is always live, and the page shows a loading state until it arrives.                                                                                                                                                                                                                                               |
-| `hybrid`           | At build time and in the browser | Pages rebuilt when incidents change. Build-time data younger than the provider's cache time shows instantly. Older data is never shown as current: the page fetches live data, and falls back to the build-time data, marked with its time, only if that fetch fails. If the build-time fetch fails, the page behaves like `client`. |
-| `static`           | At build time only               | Pages rebuilt when incidents change that should keep working when the provider's API is down or rate limited. The provider never reaches the browser, so it can read secrets from environment variables. The page shows when its data was fetched. A failed fetch fails the build.                                                   |
+| Mode               | Provider runs                     | Good for                                                                                                                                                                                                                                                                     |
+| ------------------ | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `client` (default) | In the browser on every page load | Most pages, including the GitHub and GitLab providers. Data is always live.                                                                                                                                                                                                  |
+| `static`           | Once, at build time               | Data that only changes when you rebuild, such as `staticProvider`, or providers that need a secret. The provider never reaches the browser, so it can read secrets from environment variables. The page shows when its data was fetched, and a failed fetch fails the build. |
 
-In `static` and `hybrid` modes the data is embedded in `index.html` and also written to `dist/status.json` (a [`StatusSnapshot`](./packages/issue-status/src/api/types.ts)), for other tools to read. Set `statusJson: false` to skip it.
+In `static` mode the data is embedded in `index.html` and also written to `dist/status.json` (a [`StatusSnapshot`](./packages/issue-status/src/api/types.ts)), for other tools to read. Set `statusJson: false` to skip it.
 
-The `github` and `gitlab` providers read `GITHUB_TOKEN` or `GITLAB_TOKEN` from the environment at build time, which raises rate limits and allows private repositories. Tokens are never sent from the browser, so a private repository needs `render: "static"`.
-
-### Rebuilding on changes
-
-`static` and `hybrid` pages are only as fresh as their last build, so rebuild the page whenever an incident changes. The GitHub template from `pnpm create issue-status` includes a workflow, [`.github/workflows/status-page.yml`](./packages/create-issue-status/template-github/_github/workflows/status-page.yml), that rebuilds and deploys to GitHub Pages when an issue in the repository is opened, edited, labelled or closed. To use it:
-
-1. Keep the status issues in the same repository as the status page, or see below.
-2. In the repository settings, under **Pages**, set the source to **GitHub Actions**.
-3. Push to `main`.
-
-If your issues live in another repository, trigger the workflow from there with a [`repository_dispatch`](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#repository_dispatch) event, or uncomment the `schedule` trigger to rebuild on a timer.
+The `github` and `gitlab` providers read `GITHUB_TOKEN` or `GITLAB_TOKEN` from the environment at build time, which raises rate limits and allows private repositories. Tokens are never sent from the browser, so a private repository needs `render: "static"` and a rebuild whenever its issues change.
 
 ### Customising Vite
 

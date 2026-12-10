@@ -3,26 +3,18 @@ import { useData } from "../api/useData";
 import config from "../config";
 import { formatDate } from "../formatDate";
 
-/** Says how old the data is when it may not be live: static pages and fallbacks. */
+/** Static pages show when their data was fetched, since it's only as fresh as the build. */
 export const DataNotice = () => {
-  const { generatedAt, fallback } = useData();
+  const { generatedAt } = useData();
   const { t, i18n } = useTranslation();
 
-  if (!generatedAt || (!fallback && config.render !== "static")) {
+  if (!generatedAt || config.render !== "static") {
     return null;
   }
 
-  const time = formatDate(generatedAt, i18n.language);
-
   return (
-    <div
-      className={`text-xs text-right ${
-        fallback
-          ? "text-yellow-700 dark:text-yellow-400"
-          : "text-gray-600 dark:text-gray-400"
-      }`}
-    >
-      {fallback ? t("showing_saved_data", { time }) : t("updated_at", { time })}
+    <div className="text-xs text-right text-gray-600 dark:text-gray-400">
+      {t("updated_at", { time: formatDate(generatedAt, i18n.language) })}
     </div>
   );
 };

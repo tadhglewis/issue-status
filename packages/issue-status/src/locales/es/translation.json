@@ -13,6 +13,5 @@
   "degraded_performance": "Rendimiento Degradado",
   "major_outage": "Interrupción Mayor",
   "unknown": "Desconocido",
-  "updated_at": "Actualizado el {{time}}",
-  "showing_saved_data": "No se pudo cargar el estado más reciente. Se muestran datos del {{time}}."
+  "updated_at": "Actualizado el {{time}}"
 }

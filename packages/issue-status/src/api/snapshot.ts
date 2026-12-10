@@ -45,19 +45,17 @@ export const resolveRenderMode = (
   const node = runtimes.includes("node");
   const browser = runtimes.includes("browser");
 
-  if (render) {
-    if (render !== "client" && !node) {
-      throw new Error(
-        `[issue-status] render: "${render}" needs a provider that runs at build time, but this one only runs in the browser.`,
-      );
-    }
-    if (render !== "static" && !browser) {
-      throw new Error(
-        `[issue-status] render: "${render}" needs a provider that runs in the browser, but this one only runs at build time. Use render: "static".`,
-      );
-    }
-    return render;
+  if (render === "static" && !node) {
+    throw new Error(
+      `[issue-status] render: "static" needs a provider that runs at build time, but this one only runs in the browser.`,
+    );
   }
+  if (render === "client" && !browser) {
+    throw new Error(
+      `[issue-status] render: "client" needs a provider that runs in the browser, but this one only runs at build time. Use render: "static".`,
+    );
+  }
+  if (render) return render;
 
   return browser ? "client" : "static";
 };

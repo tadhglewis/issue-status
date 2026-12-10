@@ -4,7 +4,7 @@ import type { ResolvedIssueStatusConfig, StatusSnapshot } from "./api/types";
 export default config as ResolvedIssueStatusConfig;
 
 /**
- * The data fetched at build time, in `static` and `hybrid` modes. It lives in the
+ * The data fetched at build time, in `static` mode. It lives in the
  * HTML so it can be replaced without rebuilding the page's code.
  */
 export const buildSnapshot = (() => {

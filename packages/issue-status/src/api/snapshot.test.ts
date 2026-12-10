@@ -62,7 +62,7 @@ describe("resolveRenderMode", () => {
     expect(() => resolveRenderMode(provider(["browser"]), "static")).toThrow(
       "only runs in the browser",
     );
-    expect(() => resolveRenderMode(provider(["node"]), "hybrid")).toThrow(
+    expect(() => resolveRenderMode(provider(["node"]), "client")).toThrow(
       'Use render: "static"',
     );
   });

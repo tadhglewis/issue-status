@@ -74,11 +74,8 @@ export type Provider = {
  *
  * - `client`: in the visitor's browser on every page load.
  * - `static`: once, at build time. The data is inlined into the page and nothing is fetched at runtime.
- * - `hybrid`: at build time and in the browser. Build-time data younger than the
- *   provider's `cacheTime` is shown instantly; older data is only shown, marked as
- *   such, if the browser fetch fails.
  */
-export type RenderMode = "client" | "static" | "hybrid";
+export type RenderMode = "client" | "static";
 
 export type IssueStatusConfig = {
   /** Status page name, used for the page title and as the header when there's no logo. */
@@ -97,7 +94,7 @@ export type IssueStatusConfig = {
   logo?: string;
   provider: Provider;
   /**
-   * When the provider is called: `client`, `static` or `hybrid`. Defaults to `client`,
+   * When the provider is called: `client` or `static`. Defaults to `client`,
    * or `static` for providers that only run at build time.
    */
   render?: RenderMode;
