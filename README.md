@@ -168,8 +168,6 @@ export default defineConfig({
 });
 ```
 
-Providers written for 0.2, with `getComponents`, `getIncidents` and `getHistoricalIncidents`, still work and log a deprecation warning.
-
 ## Render modes
 
 Every mode builds a static site. They differ in when the provider runs.
