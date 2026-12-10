@@ -94,7 +94,26 @@ export default defineConfig({
 
 The status colours are `operational`, `degraded`, `partialOutage`, `majorOutage` and `unknown`. They're also used for text, so pick ones that read on `background`.
 
-For anything else, such as fonts, point `css` at your own stylesheet. It can override the variables too, e.g. `:root { --major-outage: crimson; }`.
+For anything else, such as fonts, point `css` at your own stylesheet. It's loaded after the default styles, so your rules win:
+
+```typescript
+export default defineConfig({
+  // ...
+  css: "./theme.css",
+});
+```
+
+```css
+/* theme.css */
+body {
+  font-family: Georgia, serif;
+}
+
+/* The theme colours are CSS variables, so you can set them here too. */
+:root {
+  --major-outage: crimson;
+}
+```
 
 ### Rendering
 

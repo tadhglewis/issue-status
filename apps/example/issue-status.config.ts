@@ -9,6 +9,7 @@ export default defineConfig({
   // Paths are relative to this file. Omit them to use public/logo.* and public/favicon.*.
   logo: "./assets/logo.svg",
   favicon: "./assets/favicon.svg",
+  css: "./assets/theme.css",
   provider: github({
     owner: "tadhglewis",
     repo: "issue-status",
