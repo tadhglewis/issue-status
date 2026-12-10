@@ -1,5 +1,52 @@
 # issue-status
 
+## 0.3.0
+
+### Minor Changes
+
+- eaff354: New `combine` provider for showing several providers on one page. Pass an array to merge them, or an object to group each provider's components under its key.
+- 1d8c0f5: `issue-status.config.ts` is now the only config a project needs. Vite options go in its new `vite` key (for example `vite: { base: "/status/" }` or plugins). They're used to build the page and are never bundled into it.
+  
+  The CLI no longer reads `vite.config.*` and warns if it finds one. To keep using your own Vite config, run Vite directly with the `issue-status/vite` plugin.
+- e4cbfa4: Add `theme` and `css` config options for custom colours and styles. Every colour on the page now comes from a CSS variable, so dark mode and themes apply everywhere.
+- 9ff900b: - Require Node.js 22.12 or newer.
+  - Incident descriptions are rendered with `marked` instead of `react-markdown`, cutting the main bundle by about a third.
+  - `create-issue-status` writes the latest published `issue-status` version into new projects. Offline, it falls back to the version in the template.
+  - Releases are published with npm trusted publishing (OIDC) instead of a stored npm token.
+- 9ff900b: Leaner runtime and a public provider API.
+  
+  - The GitHub and GitLab providers now use `fetch` directly instead of Octokit and Gitbeaker. They follow pagination (up to 1,000 issues), skip pull requests and report API errors clearly.
+  - New `historyDays` option for both, the number of days of closed incidents to show (default 14).
+  - New `defineProvider` helper and exported `ComponentType`/`IncidentType` types for writing custom providers.
+  - Incident Markdown is sanitised with `DOMPurify`, so scripts and event handlers in issue bodies are no longer rendered.
+  - Dates are formatted with `Intl` (dayjs removed).
+  - The bundle is about 15% smaller than with the old SDKs.
+- d27a4b9: Static rendering, with one provider contract.
+  
+  - **Breaking:** a provider is now a single `load(context)` function that returns `{ components, incidents }`, instead of `getComponents`, `getIncidents` and `getHistoricalIncidents`. Resolved incidents go in `incidents` with `active: false`. `staticProvider` takes the same `{ components, incidents }`: move `historicalIncidents` into `incidents`.
+  - New `render` option. `"client"` (default) fetches in the browser, as before. `"static"` fetches once at build time, leaves the provider out of the page and shows when the data was fetched.
+  - Static builds embed the data in `index.html` (`<script type="application/json" id="issue-status-snapshot">`), so it can be swapped without rebuilding the page's code, and write it to `status.json`, a versioned `StatusSnapshot`. Turn it off with `statusJson: false`.
+  - The `github` and `gitlab` providers use `GITHUB_TOKEN` or `GITLAB_TOKEN` at build time, which raises rate limits and allows private repositories. Tokens never reach the browser.
+  - New exports: `loadSnapshot` and the `StatusSnapshot`, `StatusData`, `ProviderContext`, `RenderMode` and `Runtime` types.
+- 96d225d: 0.3 has breaking changes. To upgrade from 0.2:
+  
+  - Node.js 22.12 or newer is required.
+  - `staticProvider`: move `historicalIncidents` into `incidents` with `active: false`.
+  - Custom providers: replace `getComponents`, `getIncidents` and `getHistoricalIncidents` with one `load()` that returns `{ components, incidents }`.
+  - `logo` and `favicon` are now paths relative to the config file. If you set `logo: "logo.svg"` to show `public/logo.svg`, delete the line: files in `public/` named `logo.*` or `favicon.*` are used automatically.
+  - Incident descriptions are sanitised, so scripts and inline event handlers in issue bodies no longer render.
+- 9ff900b: Rework how the status page is built with Vite. Your project is now the Vite root, so `public/` works like in any Vite app, and the new `issue-status/vite` plugin is exported for running Vite directly.
+  
+  - `logo` and `favicon` are paths relative to the config file. They're bundled and hashed, and a missing file fails the build with a clear error. When omitted, `public/logo.*` and `public/favicon.*` are used.
+  - The page title and description are escaped, and the favicon gets the right MIME type for its extension.
+  - The config is now bundled into the page. Previously production builds imported it from an absolute path on the build machine.
+  - Locales load when the package is installed from npm.
+  - New CLI flags: `--config`, `--port`, `--host` and `--help`.
+
+### Patch Changes
+
+- 9ff900b: Fix `issue-status build` failing with `ERR_MODULE_NOT_FOUND` for `dayjs/esm/constant`, fix the `create-issue-status` bin pointing at a missing file, and update all dependencies. New projects now depend on the current `issue-status` version.
+
 ## 0.2.1
 
 ### Patch Changes
