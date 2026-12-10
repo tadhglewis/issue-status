@@ -24,7 +24,7 @@
     --border: oklch(0.922 0 0);
     --input: oklch(0.922 0 0);
     --ring: oklch(0.708 0 0);
-    
+
     /* Status colors */
     --success: oklch(0.646 0.222 142.495);
     --success-foreground: oklch(0.145 0 0);
@@ -32,7 +32,7 @@
     --warning-foreground: oklch(0.145 0 0);
     --error: oklch(0.577 0.245 27.325);
     --error-foreground: oklch(0.985 0 0);
-    
+
     /* Component specific */
     --operational: oklch(0.646 0.222 142.495);
     --operational-foreground: oklch(0.145 0 0);
@@ -68,7 +68,7 @@
     --border: oklch(1 0 0 / 10%);
     --input: oklch(1 0 0 / 15%);
     --ring: oklch(0.556 0 0);
-    
+
     /* Status colors for dark mode */
     --success: oklch(0.646 0.222 142.495);
     --success-foreground: oklch(0.985 0 0);
@@ -76,7 +76,7 @@
     --warning-foreground: oklch(0.985 0 0);
     --error: oklch(0.704 0.191 22.216);
     --error-foreground: oklch(0.985 0 0);
-    
+
     /* Component specific for dark mode */
     --operational: oklch(0.646 0.222 142.495);
     --operational-foreground: oklch(0.985 0 0);

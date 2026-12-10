@@ -28,7 +28,16 @@ const CONFIG_FILE_NAMES = [
   "issue-status.config.mjs",
 ];
 
-const ASSET_EXTENSIONS = ["svg", "png", "ico", "webp", "avif", "jpg", "jpeg", "gif"];
+const ASSET_EXTENSIONS = [
+  "svg",
+  "png",
+  "ico",
+  "webp",
+  "avif",
+  "jpg",
+  "jpeg",
+  "gif",
+];
 
 const MIME_TYPES: Record<string, string> = {
   svg: "image/svg+xml",
@@ -50,7 +59,8 @@ const packageRoot = (() => {
   let dir = path.dirname(fileURLToPath(import.meta.url));
   while (!fs.existsSync(path.join(dir, "package.json"))) {
     const parent = path.dirname(dir);
-    if (parent === dir) throw new Error("[issue-status] package root not found");
+    if (parent === dir)
+      throw new Error("[issue-status] package root not found");
     dir = parent;
   }
   return dir;
@@ -138,7 +148,8 @@ const resolveAsset = (
 
     return {
       file,
-      public: publicDir !== false && !path.relative(publicDir, file).startsWith(".."),
+      public:
+        publicDir !== false && !path.relative(publicDir, file).startsWith(".."),
     };
   }
 
@@ -175,7 +186,9 @@ const loadIssueStatusConfig = async (
     throw new Error(`[issue-status] \`name\` is required in ${configFile}.`);
   }
   if (!config.provider) {
-    throw new Error(`[issue-status] \`provider\` is required in ${configFile}.`);
+    throw new Error(
+      `[issue-status] \`provider\` is required in ${configFile}.`,
+    );
   }
 
   return {
@@ -249,7 +262,9 @@ const corePlugin = (options: IssueStatusPluginOptions): Plugin => {
         ];
 
         if (logo && !logo.public) {
-          lines.push(`import logo from ${JSON.stringify(normalizePath(logo.file))};`);
+          lines.push(
+            `import logo from ${JSON.stringify(normalizePath(logo.file))};`,
+          );
         } else if (logo) {
           lines.push(
             `const logo = import.meta.env.BASE_URL + ${JSON.stringify(publicUrl(logo, resolved.publicDir))};`,
@@ -315,9 +330,12 @@ const corePlugin = (options: IssueStatusPluginOptions): Plugin => {
       server.watcher.add([...watched]);
       server.watcher.on("change", (file) => {
         if (watched.has(path.resolve(file))) {
-          server.config.logger.info("[issue-status] config changed, restarting…", {
-            timestamp: true,
-          });
+          server.config.logger.info(
+            "[issue-status] config changed, restarting…",
+            {
+              timestamp: true,
+            },
+          );
           void server.restart();
         }
       });

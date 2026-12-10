@@ -57,13 +57,13 @@ export default defineConfig({
 });
 ```
 
-| Option        | Description                                                                                                  |
-| ------------- | ------------------------------------------------------------------------------------------------------------ |
-| `name`        | Page title, and the header text when there's no logo.                                                        |
-| `description` | Meta description.                                                                                            |
+| Option        | Description                                                                                                              |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `name`        | Page title, and the header text when there's no logo.                                                                    |
+| `description` | Meta description.                                                                                                        |
 | `logo`        | Path relative to the config file. Bundled and hashed. Defaults to `public/logo.*` if present, otherwise `name` is shown. |
-| `favicon`     | Path relative to the config file. Bundled and hashed. Defaults to `public/favicon.*` if present.             |
-| `provider`    | Where the data comes from. See [providers](#providers).                                                      |
+| `favicon`     | Path relative to the config file. Bundled and hashed. Defaults to `public/favicon.*` if present.                         |
+| `provider`    | Where the data comes from. See [providers](#providers).                                                                  |
 
 The build fails with a clear error if `logo` or `favicon` points to a missing file.
 

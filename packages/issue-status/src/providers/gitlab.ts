@@ -43,7 +43,10 @@ export const gitlab = defineProvider(
         `/api/v4/projects/${encodeURIComponent(projectId)}/issues`,
         host,
       );
-      for (const [key, value] of Object.entries({ per_page: "100", ...params })) {
+      for (const [key, value] of Object.entries({
+        per_page: "100",
+        ...params,
+      })) {
         url.searchParams.set(key, value);
       }
 

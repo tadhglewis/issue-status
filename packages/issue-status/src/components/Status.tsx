@@ -5,16 +5,19 @@ import { useTranslation } from "react-i18next";
 
 const calculateOverallStatus = (
   components: ComponentType[],
-  t: (key: string) => string
+  t: (key: string) => string,
 ): { message: string; color: string } => {
   const allComponents = components.flatMap((comp) =>
-    comp.children ? [comp, ...comp.children] : [comp]
+    comp.children ? [comp, ...comp.children] : [comp],
   );
 
-  const statusCounts = allComponents.reduce((acc, component) => {
-    acc[component.status] = (acc[component.status] || 0) + 1;
-    return acc;
-  }, {} as Record<string, number>);
+  const statusCounts = allComponents.reduce(
+    (acc, component) => {
+      acc[component.status] = (acc[component.status] || 0) + 1;
+      return acc;
+    },
+    {} as Record<string, number>,
+  );
 
   const totalComponents = allComponents.length;
 

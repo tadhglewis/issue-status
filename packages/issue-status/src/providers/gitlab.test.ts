@@ -29,10 +29,15 @@ const components = [
 ];
 
 const openIncidents = [
-  issue(10, "Planned maintenance", ["issue status", "incident", "maintenance"], {
-    description: "Upgrading",
-    created_at: "2024-05-30T00:00:00Z",
-  }),
+  issue(
+    10,
+    "Planned maintenance",
+    ["issue status", "incident", "maintenance"],
+    {
+      description: "Upgrading",
+      created_at: "2024-05-30T00:00:00Z",
+    },
+  ),
 ];
 
 const closedIncidents = [
