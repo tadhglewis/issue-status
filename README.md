@@ -50,41 +50,33 @@ import { github } from "issue-status/providers";
 export default defineConfig({
   name: "My Status Page",
   description: "Status page for my services",
-  logo: "./assets/logo.svg", // optional
-  favicon: "./assets/favicon.svg", // optional
+  logo: "./logo.svg",
+  favicon: "./favicon.svg",
 
   provider: github({ owner: "your-github-username", repo: "your-repo-name" }),
 });
 ```
 
-| Option        | Description                                                                                                              |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `name`        | Page title, and the header text when there's no logo.                                                                    |
-| `description` | Meta description.                                                                                                        |
-| `logo`        | Path relative to the config file. Bundled and hashed. Defaults to `public/logo.*` if present, otherwise `name` is shown. |
-| `favicon`     | Path relative to the config file. Bundled and hashed. Defaults to `public/favicon.*` if present.                         |
-| `provider`    | Where the data comes from. See [providers](#providers).                                                                  |
-| `render`      | When the provider is called: `"client"` (default) or `"static"`. See [rendering](#rendering).                            |
-| `statusJson`  | Write the build-time data to `status.json` next to the page. Defaults to `true`.                                         |
-
-The build fails with a clear error if `logo` or `favicon` points to a missing file.
+| Option        | Description                                                                  |
+| ------------- | ---------------------------------------------------------------------------- |
+| `name`        | Page title. Shown in the header when there's no logo.                        |
+| `description` | Meta description.                                                            |
+| `logo`        | Path relative to the config file. Defaults to `public/logo.*` if present.    |
+| `favicon`     | Path relative to the config file. Defaults to `public/favicon.*` if present. |
+| `render`      | `"client"` (default) or `"static"`. See [rendering](#rendering).             |
+| `statusJson`  | Write `dist/status.json` in `static` mode. Defaults to `true`.               |
+| `provider`    | Where the data comes from. See [providers](#providers).                      |
 
 ### Rendering
 
-`render` decides when the provider is called. Every mode builds a static site you can host anywhere.
+| Mode               | Provider runs       | Notes                                                               |
+| ------------------ | ------------------- | ------------------------------------------------------------------- |
+| `client` (default) | In the browser      | Data is always live.                                                |
+| `static`           | Once, at build time | Data is baked into the page. Rebuild to update it. Can use secrets. |
 
-| Mode               | Provider runs                     | Good for                                                                                                                                                                                                                                                                     |
-| ------------------ | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `client` (default) | In the browser on every page load | Most pages, including the GitHub and GitLab providers. Data is always live.                                                                                                                                                                                                  |
-| `static`           | Once, at build time               | Data that only changes when you rebuild, such as `staticProvider`, or providers that need a secret. The provider never reaches the browser, so it can read secrets from environment variables. The page shows when its data was fetched, and a failed fetch fails the build. |
+### Vite
 
-In `static` mode the data is embedded in `index.html` and also written to `dist/status.json` (a [`StatusSnapshot`](./packages/issue-status/src/api/types.ts)), for other tools to read. Set `statusJson: false` to skip it.
-
-The `github` and `gitlab` providers read `GITHUB_TOKEN` or `GITLAB_TOKEN` from the environment at build time, which raises rate limits and allows private repositories. Tokens are never sent from the browser, so a private repository needs `render: "static"` and a rebuild whenever its issues change.
-
-### Customising Vite
-
-`issue-status` is a thin CLI over [Vite](https://vite.dev). Your project is the Vite root, so files in `public/` are copied as-is, and a `vite.config.ts` in your project is merged in. Use it to set [`base`](https://vite.dev/config/shared-options.html#base) (defaults to `./`), change `build.outDir` or add plugins:
+Your project is the Vite root, so `public/` and `vite.config.ts` work as normal. For example, to change the base path:
 
 ```typescript
 // vite.config.ts
@@ -95,18 +87,6 @@ export default defineConfig({
 });
 ```
 
-To drive Vite yourself, add the plugin and run `vite` directly:
-
-```typescript
-// vite.config.ts
-import { defineConfig } from "vite";
-import { issueStatus } from "issue-status/vite";
-
-export default defineConfig({
-  plugins: [issueStatus()],
-});
-```
-
 ## Providers
 
 The data fetching is separated into so called _providers_. This allows you to swap out the underlying data source that powers the frontend.
@@ -114,8 +94,7 @@ The data fetching is separated into so called _providers_. This allows you to sw
 - [GitHub](#github-provider) - powered by GitHub Issues
 - [GitLab](#gitlab-provider) - powered by GitLab Issues
 - [Static](#static-provider)
-
-- [Custom](#custom-providers)
+- [Custom](#custom-provider)
 
 > [!NOTE]  
 > Contributions: reach out if you've created a custom provider which may have value to others :)
@@ -132,28 +111,25 @@ export default defineConfig({
   provider: github({
     owner: "your-github-username",
     repo: "your-repo-name",
-    historyDays: 14, // optional, days of closed incidents to show
+    historyDays: 14, // optional, days of resolved incidents to show
   }),
 });
 ```
 
-#### Components
+#### Labels
 
-Labels: `issue status`, `component` and one of `operational`, `degraded performance`, `partial outage` or `major outage`
+| To show…    | Add these labels                                                                                                 | Notes                                                |
+| ----------- | ---------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| A component | `issue status`, `component` and one of `operational`, `degraded performance`, `partial outage` or `major outage` | Keep it open. Change the label to change the status. |
+| An incident | `issue status`, `incident`                                                                                       | Close it when it's resolved.                         |
+| Maintenance | `issue status`, `incident`, `maintenance`                                                                        | Shown as "Scheduled" instead of "Active".            |
 
-You can create subcomponents by naming issues with the following syntax:
-
-- `CDN`
-- `CDN > Oceania`
-- `CDN > Southeast Asia`
-
-#### Incidents
-
-Labels: `issue status`, `incident` and optionally `maintenance` which will mark the incident as "Scheduled" instead of "Active"
+Create subcomponents by naming issues `CDN`, `CDN > Oceania`, `CDN > Southeast Asia`.
 
 #### Limitations
 
 - The provider respects GitHub's unauthenticated requests API rate limit and therefore responses are cached in the browser for 10 minutes.
+- Set `GITHUB_TOKEN` at build time with `render: "static"` for higher limits or private repositories.
 
 ### GitLab Provider
 
@@ -167,28 +143,25 @@ export default defineConfig({
   provider: gitlab({
     projectId: "your-project-id",
     host: "https://gitlab.com", // optional, defaults to gitlab.com
-    historyDays: 14, // optional, days of closed incidents to show
+    historyDays: 14, // optional, days of resolved incidents to show
   }),
 });
 ```
 
-#### Components
+#### Labels
 
-Labels: `issue status`, `component` and one of `operational`, `degraded performance`, `partial outage` or `major outage`
+| To show…    | Add these labels                                                                                                 | Notes                                                |
+| ----------- | ---------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| A component | `issue status`, `component` and one of `operational`, `degraded performance`, `partial outage` or `major outage` | Keep it open. Change the label to change the status. |
+| An incident | `issue status`, `incident`                                                                                       | Close it when it's resolved.                         |
+| Maintenance | `issue status`, `incident`, `maintenance`                                                                        | Shown as "Scheduled" instead of "Active".            |
 
-You can create subcomponents by naming issues with the following syntax:
-
-- `CDN`
-- `CDN > Oceania`
-- `CDN > Southeast Asia`
-
-#### Incidents
-
-Labels: `issue status`, `incident` and optionally `maintenance` which will mark the incident as "Scheduled" instead of "Active"
+Create subcomponents by naming issues `CDN`, `CDN > Oceania`, `CDN > Southeast Asia`.
 
 #### Limitations
 
 - The provider respects GitLab's API rate limits and therefore responses are cached in the browser for 30 seconds.
+- Set `GITLAB_TOKEN` at build time with `render: "static"` for higher limits or private projects.
 
 ### Static Provider
 
@@ -218,7 +191,6 @@ export default defineConfig({
         status: "degradedPerformance",
       },
     ],
-    // Active incidents and maintenance first, then resolved ones (`active: false`).
     incidents: [
       {
         id: "1",
@@ -242,23 +214,18 @@ export default defineConfig({
 });
 ```
 
-### Custom providers
+### Custom Provider
 
-A provider has one `load()` function that returns `{ components, incidents }`. Use `defineProvider` to create one. Stick to `fetch` and plain objects (no React, DOM or Node-only APIs) so a provider works at build time and in the browser.
+A provider has a `load()` function that returns `{ components, incidents }`. Use `fetch` and plain objects so it works both at build time and in the browser.
 
 ```typescript
 import { defineConfig, defineProvider } from "issue-status";
 
 const myProvider = defineProvider(({ url }: { url: string }) => ({
-  load: async ({ runtime, env, signal }) => {
-    // `env` holds environment variables at build time and is empty in the browser.
-    const headers =
-      runtime === "node" ? { Authorization: `Bearer ${env.MY_API_KEY}` } : {};
-    const response = await fetch(url, { headers, signal });
-    return response.json(); // { components: [...], incidents: [...] }
+  load: async ({ signal }) => {
+    const response = await fetch(url, { signal });
+    return response.json();
   },
-  cacheTime: 60 * 1000, // optional, ms the browser treats data as fresh
-  runtimes: ["node"], // optional, where it can run; this one needs a secret, so build time only
 }));
 
 export default defineConfig({
@@ -266,8 +233,6 @@ export default defineConfig({
   provider: myProvider({ url: "https://api.example.com/status" }),
 });
 ```
-
-Incident descriptions are rendered as Markdown. Inline HTML is allowed but sanitised, so scripts and event handlers are removed.
 
 ## Templates
 
