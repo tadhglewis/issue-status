@@ -190,7 +190,9 @@ describe("github", () => {
       "Website",
     ]);
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(requestedUrls(fetchMock)[0].searchParams.get("per_page")).toBe("100");
+    expect(requestedUrls(fetchMock)[0].searchParams.get("per_page")).toBe(
+      "100",
+    );
   });
 
   test("uses a custom history window", async () => {

@@ -1,22 +1,24 @@
 {
   "name": "issue-status",
   "version": "0.2.1",
-  "type": "module",
-  "sideEffects": [
-    "**/*.css",
-    "./src/main.tsx",
-    "./src/i18n.ts"
-  ],
   "description": "A flexible, modern and blazingly fast ☄️ status page",
-  "license": "MIT",
-  "exports": {
-    ".": "./src/index.ts",
-    "./providers": "./src/providers/index.ts",
-    "./vite": {
-      "types": "./dist/plugin.d.mts",
-      "default": "./dist/plugin.mjs"
-    }
+  "keywords": [
+    "incident-management",
+    "issue-status",
+    "status-page",
+    "system-monitoring"
+  ],
+  "homepage": "https://github.com/tadhglewis/issue-status#readme",
+  "bugs": {
+    "url": "https://github.com/tadhglewis/issue-status/issues"
   },
+  "license": "MIT",
+  "author": "tadhglewis",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/tadhglewis/issue-status.git"
+  },
+  "funding": "https://github.com/tadhglewis/issue-status?sponsor=1",
   "bin": {
     "issue-status": "./index.js"
   },
@@ -28,25 +30,23 @@
     "!src/**/*.test.tsx",
     "!src/providers/test-utils.ts"
   ],
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/tadhglewis/issue-status.git"
+  "type": "module",
+  "sideEffects": [
+    "**/*.css",
+    "./src/main.tsx",
+    "./src/i18n.ts"
+  ],
+  "exports": {
+    ".": "./src/index.ts",
+    "./providers": "./src/providers/index.ts",
+    "./vite": {
+      "types": "./dist/plugin.d.mts",
+      "default": "./dist/plugin.mjs"
+    }
   },
-  "author": "tadhglewis",
-  "bugs": {
-    "url": "https://github.com/tadhglewis/issue-status/issues"
-  },
-  "homepage": "https://github.com/tadhglewis/issue-status#readme",
-  "funding": "https://github.com/tadhglewis/issue-status?sponsor=1",
   "publishConfig": {
     "provenance": true
   },
-  "keywords": [
-    "status-page",
-    "incident-management",
-    "system-monitoring",
-    "issue-status"
-  ],
   "scripts": {
     "build:cli": "tsdown",
     "dev:cli": "tsdown --watch",

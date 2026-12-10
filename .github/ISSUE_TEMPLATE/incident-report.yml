@@ -8,9 +8,9 @@ body:
     attributes:
       value: |
         ## 🚨 Incident Report
-        
+
         Use this form to report system incidents, outages, or scheduled maintenance. 
-        
+
         **Important:** This issue requires the `issue status` label to appear on the status page.
 
   - type: dropdown
@@ -120,31 +120,31 @@ body:
     attributes:
       value: |
         ---
-        
+
         ## Status Update Templates
-        
+
         After creating this incident, you can use these templates for status updates:
-        
+
         ### 🔍 Investigating
         ```
         **Update:** We are currently investigating reports of [brief description]. We will provide updates as we learn more.
         ```
-        
+
         ### ✅ Identified
         ```
         **Update:** We have identified the cause of [brief description] and are working on a fix.
         ```
-        
+
         ### 👀 Monitoring
         ```
         **Update:** A fix has been applied and we are monitoring the situation. The issue appears to be resolved.
         ```
-        
+
         ### 🎉 Resolved
         ```
         **Resolved:** The incident has been resolved. All systems are operating normally.
         ```
-        
+
         ### 📋 Custom Update
         ```
         **Update:** [Your custom status message here]

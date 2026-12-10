@@ -51,7 +51,7 @@ Options:
 
 Available templates:
 ${PROVIDERS.map((p) => `  ${p.color(p.name.padEnd(12))} ${p.display}`).join(
-  "\n"
+  "\n",
 )}
 `);
     process.exit(0);
@@ -145,7 +145,7 @@ ${PROVIDERS.map((p) => `  ${p.color(p.name.padEnd(12))} ${p.display}`).join(
       console.log(
         `❌ Invalid template "${
           argv.template
-        }". Valid options: ${TEMPLATES.join(", ")}`
+        }". Valid options: ${TEMPLATES.join(", ")}`,
       );
       process.exit(1);
     }
@@ -254,7 +254,7 @@ ${PROVIDERS.map((p) => `  ${p.color(p.name.padEnd(12))} ${p.display}`).join(
   const templateDir = path.resolve(
     import.meta.dirname,
     "..",
-    "template-" + template
+    "template-" + template,
   );
   const write = (file: string, content?: string) => {
     const targetPath = path.join(root, file);
@@ -270,7 +270,7 @@ ${PROVIDERS.map((p) => `  ${p.color(p.name.padEnd(12))} ${p.display}`).join(
     (f) =>
       f !== "package.json" &&
       f !== "issue-status.config.ts" &&
-      f !== "_gitignore"
+      f !== "_gitignore",
   )) {
     write(file);
   }
@@ -278,12 +278,12 @@ ${PROVIDERS.map((p) => `  ${p.color(p.name.padEnd(12))} ${p.display}`).join(
   // Copy _gitignore and rename to .gitignore
   const gitignoreContent = fs.readFileSync(
     path.join(templateDir, "_gitignore"),
-    "utf-8"
+    "utf-8",
   );
   write(".gitignore", gitignoreContent);
 
   const pkg = JSON.parse(
-    fs.readFileSync(path.join(templateDir, `package.json`), "utf-8")
+    fs.readFileSync(path.join(templateDir, `package.json`), "utf-8"),
   );
   pkg.name = packageName || getProjectName();
   const latest = await latestVersion("issue-status");
@@ -294,14 +294,14 @@ ${PROVIDERS.map((p) => `  ${p.color(p.name.padEnd(12))} ${p.display}`).join(
 
   let configContent = fs.readFileSync(
     path.join(templateDir, "issue-status.config.ts"),
-    "utf-8"
+    "utf-8",
   );
 
   configContent = configContent
     .replace(/My Status Page/g, statusPageName || "My Status Page")
     .replace(
       /Status page for my services/g,
-      statusPageDescription || "Status page for my services"
+      statusPageDescription || "Status page for my services",
     );
 
   if (template === "github" && githubOwner && githubRepo) {
@@ -326,12 +326,12 @@ ${PROVIDERS.map((p) => `  ${p.color(p.name.padEnd(12))} ${p.display}`).join(
         path.relative(cwd, root).includes(" ")
           ? `"${path.relative(cwd, root)}"`
           : path.relative(cwd, root)
-      }`
+      }`,
     );
   }
   console.log(`  ${pkgManager === "yarn" ? "yarn" : `${pkgManager} install`}`);
   console.log(
-    `  ${pkgManager === "yarn" ? "yarn dev" : `${pkgManager} run dev`}`
+    `  ${pkgManager === "yarn" ? "yarn dev" : `${pkgManager} run dev`}`,
   );
 
   console.log();
@@ -375,7 +375,7 @@ const copy = (src: string, dest: string) => {
 
 const isValidPackageName = (projectName: string) => {
   return /^(?:@[a-z\d\-*~][a-z\d\-*._~]*\/)?[a-z\d\-~][a-z\d\-._~]*$/.test(
-    projectName
+    projectName,
   );
 };
 

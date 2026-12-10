@@ -20,7 +20,12 @@
   },
   "overrides": [
     {
-      "files": ["**/src/node/**", "**/*.config.ts", "packages/*/index.ts", "packages/create-issue-status/**"],
+      "files": [
+        "**/src/node/**",
+        "**/*.config.ts",
+        "packages/*/index.ts",
+        "packages/create-issue-status/**"
+      ],
       "env": { "node": true, "browser": false }
     }
   ]

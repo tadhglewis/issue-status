@@ -47,7 +47,10 @@ export const github = defineProvider(
       const url = new URL(
         `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/issues`,
       );
-      for (const [key, value] of Object.entries({ per_page: "100", ...params })) {
+      for (const [key, value] of Object.entries({
+        per_page: "100",
+        ...params,
+      })) {
         url.searchParams.set(key, value);
       }
 
