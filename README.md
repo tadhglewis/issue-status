@@ -313,6 +313,22 @@ export default defineConfig({
 });
 ```
 
+## Upgrading from 0.2
+
+- Node.js 22.12 or newer is required.
+- `staticProvider`: move `historicalIncidents` into `incidents` with `active: false`.
+
+  ```ts
+  // 0.2
+  staticProvider({ components, incidents, historicalIncidents });
+  // 0.3
+  staticProvider({ components, incidents: [...incidents, ...historicalIncidents] });
+  ```
+
+- Custom providers: replace `getComponents`, `getIncidents` and `getHistoricalIncidents` with one `load()` that returns `{ components, incidents }`. See [Custom Provider](#custom-provider).
+- `logo` and `favicon` are now paths relative to the config file. If you set `logo: "logo.svg"` to show `public/logo.svg`, delete the line: files in `public/` named `logo.*` or `favicon.*` are used automatically.
+- Incident descriptions are sanitised, so scripts and inline event handlers in issue bodies no longer render.
+
 ## Templates
 
 Pre-built incident templates are included to quickly provide updates on an incident. These templates are available when creating a GitHub Issue.
