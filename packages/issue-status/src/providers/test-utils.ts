@@ -1,13 +1,13 @@
 import { vi } from "vitest";
 
-export type Route = (url: URL) => unknown | undefined;
+export type Route = (url: URL) => unknown;
 
 /**
  * Stubs global fetch with a router. Each route returns a JSON body (or a full
  * Response) for a URL, or undefined to fall through. Unmatched requests fail the test loudly.
  */
 export const mockFetch = (route: Route) => {
-  const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+  const fetchMock = vi.fn<typeof fetch>(async (input) => {
     const url = new URL(
       typeof input === "string"
         ? input
