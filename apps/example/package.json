@@ -1,6 +1,5 @@
 {
   "name": "@issue-status/example",
-  "version": "0.1.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -8,7 +7,7 @@
     "build": "issue-status build",
     "preview": "issue-status preview"
   },
-  "devDependencies": {
+  "dependencies": {
     "issue-status": "workspace:*"
   }
 }

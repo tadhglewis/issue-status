@@ -202,7 +202,7 @@ importers:
         version: 7.0.2
 
   apps/example:
-    devDependencies:
+    dependencies:
       issue-status:
         specifier: workspace:*
         version: link:../../packages/issue-status

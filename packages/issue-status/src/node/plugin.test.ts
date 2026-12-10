@@ -197,4 +197,25 @@ describe("issueStatus plugin", () => {
       expect(statusJson(root)).toBeUndefined();
     }, 30_000);
   });
+
+  test("keeps the `vite` key, and any plugins it imports, out of the browser bundle", async () => {
+    const root = copyFixture();
+    fs.writeFileSync(
+      path.join(root, "node-only.ts"),
+      `import fs from "node:fs";\nexport const nodeOnly = () => ({ name: "node-only", marker: fs.existsSync("NODE_ONLY_MARKER") });\n`,
+    );
+    editConfig(
+      root,
+      (source) =>
+        `import { nodeOnly } from "./node-only";\n` +
+        source.replace(
+          "provider: {",
+          `vite: { plugins: [nodeOnly()] },\n  provider: {`,
+        ),
+    );
+
+    await buildAt(root);
+
+    expect(builtJs(root)).not.toContain("NODE_ONLY_MARKER");
+  }, 30_000);
 });
