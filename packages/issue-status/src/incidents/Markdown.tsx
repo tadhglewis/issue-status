@@ -1,21 +1,25 @@
-import ReactMarkdown from "react-markdown";
-import rehypeRaw from "rehype-raw";
-import rehypeSanitize from "rehype-sanitize";
-import remarkGfm from "remark-gfm";
+import DOMPurify from "dompurify";
+import { marked } from "marked";
+import { useMemo } from "react";
 
 /**
- * Renders incident descriptions. Loaded lazily: the Markdown and HTML parsers are
- * a large share of the bundle and aren't needed to show component status.
+ * Renders incident descriptions: GitHub-flavoured Markdown with inline HTML,
+ * sanitised (scripts, event handlers, javascript: links) because descriptions
+ * come from issue trackers anyone may edit. Small enough to ship in the main
+ * bundle, so descriptions render with the rest of the incident.
  */
-const Markdown = ({ children }: { children: string }) => (
-  <ReactMarkdown
-    remarkPlugins={[remarkGfm]}
-    // Allow inline HTML in incident descriptions, then strip anything unsafe
-    // (scripts, event handlers): descriptions come from issue trackers anyone may edit.
-    rehypePlugins={[rehypeRaw, rehypeSanitize]}
-  >
-    {children}
-  </ReactMarkdown>
-);
-
-export default Markdown;
+export const Markdown = ({
+  children,
+  className,
+}: {
+  children: string;
+  className?: string;
+}) => {
+  const html = useMemo(
+    () => DOMPurify.sanitize(marked.parse(children, { async: false })),
+    [children],
+  );
+  return (
+    <div className={className} dangerouslySetInnerHTML={{ __html: html }} />
+  );
+};
