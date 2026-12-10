@@ -36,13 +36,21 @@ jobs:
         run: pnpm format:check
       - name: Test
         run: pnpm test
-      - name: Build example
+      - name: Build examples
         run: pnpm build:example
-      - name: Upload example
+      # apps/example is the site root, and each apps/example-<name> goes under /<name>/.
+      - name: Collect examples
+        run: |
+          cp -r apps/example/dist site
+          for app in apps/example-*/; do
+            name=$(basename "$app")
+            cp -r "$app/dist" "site/${name#example-}"
+          done
+      - name: Upload examples
         if: github.event_name == 'push'
         uses: actions/upload-pages-artifact@v5
         with:
-          path: ./apps/example/dist
+          path: ./site
 
   deploy_example:
     name: Deploy example

@@ -16,6 +16,11 @@ A flexible, modern and blazingly fast ☄️ status page.
 - 🛜 Hosted on Cloudflare, GitHub Pages and more
 - ✍️ Markdown support
 
+Live examples:
+
+- [Default](https://tadhglewis.github.io/issue-status/)
+- [Themed](https://tadhglewis.github.io/issue-status/themed/)
+
 Special thanks to [my sponsors](https://github.com/sponsors/tadhglewis) for their contributions
 
 - [Tailscale](https://tailscale.com)
