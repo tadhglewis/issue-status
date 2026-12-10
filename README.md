@@ -63,9 +63,59 @@ export default defineConfig({
 | `description` | Meta description.                                                            |
 | `logo`        | Path relative to the config file. Defaults to `public/logo.*` if present.    |
 | `favicon`     | Path relative to the config file. Defaults to `public/favicon.*` if present. |
+| `theme`       | Colours for light and dark mode. See [themes](#themes).                      |
+| `css`         | Path to a CSS file, relative to the config file, loaded after the defaults.  |
 | `render`      | `"client"` (default) or `"static"`. See [rendering](#rendering).             |
 | `statusJson`  | Write `dist/status.json` in `static` mode. Defaults to `true`.               |
 | `provider`    | Where the data comes from. See [providers](#providers).                      |
+
+### Themes
+
+Every colour on the page is a CSS variable. Set any of them with `theme`, separately for light and dark mode:
+
+```typescript
+export default defineConfig({
+  // ...
+  theme: {
+    light: { background: "#fafaf9", operational: "#15803d" },
+    dark: { background: "#0c0a09" },
+  },
+});
+```
+
+| Colour            | Used for                                           |
+| ----------------- | -------------------------------------------------- |
+| `background`      | The page                                           |
+| `foreground`      | Text                                               |
+| `card`            | The component list and incidents                   |
+| `muted`           | Loading placeholders, borders and closed incidents |
+| `mutedForeground` | Dates and other secondary text                     |
+| `maintenance`     | Scheduled maintenance                              |
+
+The status colours are `operational`, `degraded`, `partialOutage`, `majorOutage` and `unknown`. They're also used for text, so pick ones that read on `background`.
+
+For anything else, such as fonts, point `css` at your own stylesheet. It's loaded after the default styles, so your rules win:
+
+```typescript
+export default defineConfig({
+  // ...
+  css: "./theme.css",
+});
+```
+
+```css
+/* theme.css */
+body {
+  font-family: Georgia, serif;
+}
+
+/* The theme colours are CSS variables, so you can set them here too. */
+:root {
+  --major-outage: crimson;
+}
+```
+
+[`apps/example-themed`](apps/example-themed) uses both to make a page that looks like a terminal.
 
 ### Rendering
 

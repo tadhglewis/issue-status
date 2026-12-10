@@ -6,8 +6,9 @@
   ],
   "scripts": {
     "dev:example": "pnpm --filter @issue-status/example dev",
+    "dev:example-themed": "pnpm --filter @issue-status/example-themed dev",
     "build:package": "pnpm --filter issue-status build:cli",
-    "build:example": "pnpm --filter issue-status build:cli && pnpm --filter @issue-status/example build",
+    "build:example": "pnpm --filter issue-status build:cli && pnpm --filter \"@issue-status/example*\" build",
     "typecheck": "pnpm -r typecheck",
     "lint": "oxlint --deny-warnings",
     "test": "pnpm -r test",

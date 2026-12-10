@@ -8,6 +8,8 @@ import type {
   Runtime,
   StatusData,
   StatusSnapshot,
+  Theme,
+  ThemeColors,
 } from "./api/types";
 
 export type {
@@ -20,6 +22,8 @@ export type {
   Runtime,
   StatusData,
   StatusSnapshot,
+  Theme,
+  ThemeColors,
 };
 export { defineProvider } from "./providers/define";
 export { loadSnapshot } from "./api/snapshot";

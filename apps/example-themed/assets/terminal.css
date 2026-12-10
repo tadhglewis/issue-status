@@ -1,0 +1,14 @@
+/* Unlayered, so these beat the default Tailwind classes. */
+body {
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+}
+
+div {
+  border-radius: 0;
+  box-shadow: none;
+}
+
+h1::before {
+  content: "$ ";
+  color: var(--operational);
+}

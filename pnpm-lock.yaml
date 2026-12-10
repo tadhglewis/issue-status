@@ -207,6 +207,12 @@ importers:
         specifier: workspace:*
         version: link:../../packages/issue-status
 
+  apps/example-themed:
+    dependencies:
+      issue-status:
+        specifier: workspace:*
+        version: link:../../packages/issue-status
+
   packages/create-issue-status:
     dependencies:
       '@clack/prompts':

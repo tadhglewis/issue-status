@@ -4,13 +4,11 @@ import { useTranslation } from "react-i18next";
 export const Badge = ({ status }: { status: ComponentType["status"] }) => {
   const { t } = useTranslation();
   const statusClasses: Record<ComponentType["status"], string> = {
-    operational:
-      "text-green-800 bg-green-100 dark:text-green-200 dark:bg-green-900",
-    degradedPerformance:
-      "text-amber-800 bg-amber-100 dark:text-amber-200 dark:bg-amber-900",
-    partialOutage: "text-red-800 bg-red-100 dark:text-red-200 dark:bg-red-900",
-    majorOutage: "text-red-900 bg-red-200 dark:text-red-100 dark:bg-red-800",
-    unknown: "text-gray-800 bg-gray-100 dark:text-gray-200 dark:bg-gray-800",
+    operational: "text-operational bg-operational/15",
+    degradedPerformance: "text-degraded bg-degraded/15",
+    partialOutage: "text-partial-outage bg-partial-outage/15",
+    majorOutage: "text-major-outage bg-major-outage/15",
+    unknown: "text-unknown bg-unknown/15",
   };
 
   const statusText: Record<ComponentType["status"], string> = {

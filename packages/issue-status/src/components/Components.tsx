@@ -12,7 +12,7 @@ export const Components = () => {
       className={`
         shadow-md
         rounded-xs
-        bg-white dark:bg-gray-800
+        bg-card
         p-4
       `}
     >

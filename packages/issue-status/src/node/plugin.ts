@@ -16,6 +16,8 @@ import type {
   IssueStatusConfig,
   RenderMode,
   StatusSnapshot,
+  Theme,
+  ThemeColors,
 } from "../api/types";
 
 export type IssueStatusPluginOptions = {
@@ -97,7 +99,7 @@ const INDEX_HTML = `<!doctype html>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   </head>
-  <body class="bg-gray-50 dark:bg-gray-900">
+  <body>
     <div id="root"></div>
     <script type="module" src="${ENTRY_ID}"></script>
   </body>
@@ -118,6 +120,7 @@ type Loaded = {
   dependencies: string[];
   logo?: Asset;
   favicon?: Asset;
+  css?: string;
 };
 
 const findConfigFile = (root: string, configFile?: string) => {
@@ -142,6 +145,19 @@ const findConfigFile = (root: string, configFile?: string) => {
   return file;
 };
 
+/** Resolves a path from the config file, which must exist. */
+const resolveFile = (field: string, value: string, configFile: string) => {
+  const file = path.resolve(path.dirname(configFile), value);
+
+  if (!fs.existsSync(file) || !fs.statSync(file).isFile()) {
+    throw new Error(
+      `[issue-status] \`${field}\` in ${path.basename(configFile)} points to "${value}", but ${file} does not exist. Paths are relative to the config file.`,
+    );
+  }
+
+  return file;
+};
+
 /**
  * Resolves `logo` or `favicon`. Explicit values are paths relative to the config
  * file and must exist. When omitted, falls back to `public/<name>.*`.
@@ -153,13 +169,7 @@ const resolveAsset = (
   publicDir: string | false,
 ): Asset | undefined => {
   if (value !== undefined) {
-    const file = path.resolve(path.dirname(configFile), value);
-
-    if (!fs.existsSync(file) || !fs.statSync(file).isFile()) {
-      throw new Error(
-        `[issue-status] \`${field}\` in ${path.basename(configFile)} points to "${value}", but ${file} does not exist. Paths are relative to the config file.`,
-      );
-    }
+    const file = resolveFile(field, value, configFile);
 
     return {
       file,
@@ -248,6 +258,7 @@ const loadIssueStatusConfig = async (
     dependencies,
     logo: resolveAsset("logo", config.logo, configFile, publicDir),
     favicon: resolveAsset("favicon", config.favicon, configFile, publicDir),
+    css: config.css && resolveFile("css", config.css, configFile),
   };
 };
 
@@ -311,6 +322,31 @@ export const stripViteKey = (
   const rest = code.slice(end).match(/^\s*,/);
   if (rest) end += rest[0].length;
   return code.slice(0, property.start) + code.slice(end);
+};
+
+/** `majorOutage: "red"` becomes `--major-outage: red;` */
+const themeVariables = (colors: ThemeColors = {}) =>
+  Object.entries(colors)
+    .map(([key, value]) => {
+      if (/[;{}<>]/.test(value)) {
+        throw new Error(
+          `[issue-status] \`theme\` colour "${key}" has an invalid value: ${value}`,
+        );
+      }
+      return `--${key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}: ${value};`;
+    })
+    .join(" ");
+
+/** CSS that overrides the default colours with the config's theme. */
+const themeCss = (theme: Theme) => {
+  const light = themeVariables(theme.light);
+  const dark = themeVariables(theme.dark);
+  return [
+    light && `:root { ${light} }`,
+    dark && `@media (prefers-color-scheme: dark) { :root { ${dark} } }`,
+  ]
+    .filter(Boolean)
+    .join("\n");
 };
 
 /** URL to reference a public file from the browser bundle or HTML. */
@@ -400,7 +436,7 @@ const corePlugin = (options: IssueStatusPluginOptions): Plugin => {
 
     load(id) {
       if (id === RESOLVED_VIRTUAL_CONFIG_ID) {
-        const { configFile, config, render, logo } = loaded;
+        const { configFile, config, render, logo, css } = loaded;
         const meta = JSON.stringify({
           name: config.name,
           description: config.description,
@@ -417,6 +453,11 @@ const corePlugin = (options: IssueStatusPluginOptions): Plugin => {
             `import config from ${JSON.stringify(normalizePath(configFile) + CLIENT_QUERY)};`,
             `const provider = config.provider;`,
           );
+        }
+
+        // Imported here so it lands after the default styles.
+        if (css) {
+          lines.push(`import ${JSON.stringify(normalizePath(css))};`);
         }
 
         if (logo && !logo.public) {
@@ -471,6 +512,12 @@ const corePlugin = (options: IssueStatusPluginOptions): Plugin => {
             children: JSON.stringify(snapshot).replace(/</g, "\\u003c"),
             injectTo: "head",
           });
+        }
+
+        // Unlayered, so it beats the defaults in index.css whatever the order.
+        const theme = config.theme && themeCss(config.theme);
+        if (theme) {
+          tags.push({ tag: "style", children: theme, injectTo: "head" });
         }
 
         if (config.description) {
