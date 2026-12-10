@@ -23,7 +23,7 @@ Special thanks to [my sponsors](https://github.com/sponsors/tadhglewis) for thei
 ## Usage
 
 ```bash
-# Scaffhold your status page repository
+# Scaffold your status page repository
 pnpm create issue-status
 
 # Start development server
@@ -39,19 +39,56 @@ For deployment options and guides, see the [Vite static deployment documentation
 
 ### Configuration
 
-`pnpm create issue-status` will scaffhold a new status page repository and guide you through the configuration.
+`pnpm create issue-status` will scaffold a new status page repository and guide you through the configuration.
 
 You can make further configurations to the `issue-status.config.ts` file with the below syntax:
 
 ```typescript
 import { defineConfig } from "issue-status";
-import { github, static } from "issue-status/providers";
+import { github } from "issue-status/providers";
 
 export default defineConfig({
   name: "My Status Page",
   description: "Status page for my services",
+  logo: "./assets/logo.svg", // optional
+  favicon: "./assets/favicon.svg", // optional
 
-  provider: yourProvider({...})
+  provider: github({ owner: "your-github-username", repo: "your-repo-name" }),
+});
+```
+
+| Option        | Description                                                                                                  |
+| ------------- | ------------------------------------------------------------------------------------------------------------ |
+| `name`        | Page title, and the header text when there's no logo.                                                        |
+| `description` | Meta description.                                                                                            |
+| `logo`        | Path relative to the config file. Bundled and hashed. Defaults to `public/logo.*` if present, otherwise `name` is shown. |
+| `favicon`     | Path relative to the config file. Bundled and hashed. Defaults to `public/favicon.*` if present.             |
+| `provider`    | Where the data comes from. See [providers](#providers).                                                      |
+
+The build fails with a clear error if `logo` or `favicon` points to a missing file.
+
+### Customising Vite
+
+`issue-status` is a thin CLI over [Vite](https://vite.dev). Your project is the Vite root, so files in `public/` are copied as-is, and a `vite.config.ts` in your project is merged in. Use it to set [`base`](https://vite.dev/config/shared-options.html#base) (defaults to `./`), change `build.outDir` or add plugins:
+
+```typescript
+// vite.config.ts
+import { defineConfig } from "vite";
+
+export default defineConfig({
+  base: "/status/",
+});
+```
+
+To drive Vite yourself, add the plugin and run `vite` directly:
+
+```typescript
+// vite.config.ts
+import { defineConfig } from "vite";
+import { issueStatus } from "issue-status/vite";
+
+export default defineConfig({
+  plugins: [issueStatus()],
 });
 ```
 
@@ -62,6 +99,8 @@ The data fetching is separated into so called _providers_. This allows you to sw
 - [GitHub](#github-provider) - powered by GitHub Issues
 - [GitLab](#gitlab-provider) - powered by GitLab Issues
 - [Static](#static-provider)
+
+- [Custom](#custom-providers)
 
 > [!NOTE]  
 > Contributions: reach out if you've created a custom provider which may have value to others :)
@@ -78,6 +117,7 @@ export default defineConfig({
   provider: github({
     owner: "your-github-username",
     repo: "your-repo-name",
+    historyDays: 14, // optional, days of closed incidents to show
   }),
 });
 ```
@@ -112,6 +152,7 @@ export default defineConfig({
   provider: gitlab({
     projectId: "your-project-id",
     host: "https://gitlab.com", // optional, defaults to gitlab.com
+    historyDays: 14, // optional, days of closed incidents to show
   }),
 });
 ```
@@ -186,6 +227,28 @@ export default defineConfig({
   }),
 });
 ```
+
+### Custom providers
+
+A provider is a set of functions returning plain data. Use `defineProvider` to create one. Stick to `fetch` and plain objects (no React or browser-only APIs) so a provider works wherever it runs.
+
+```typescript
+import { defineConfig, defineProvider } from "issue-status";
+
+const myProvider = defineProvider(({ url }: { url: string }) => ({
+  getComponents: async () => (await fetch(`${url}/components`)).json(),
+  getIncidents: async () => (await fetch(`${url}/incidents`)).json(),
+  getHistoricalIncidents: async () => (await fetch(`${url}/history`)).json(),
+  cacheTime: 60 * 1000, // optional, ms to cache responses in the browser
+}));
+
+export default defineConfig({
+  name: "My Status Page",
+  provider: myProvider({ url: "https://api.example.com/status" }),
+});
+```
+
+Incident descriptions are rendered as Markdown. Inline HTML is allowed but sanitised, so scripts and event handlers are removed.
 
 ## Templates
 

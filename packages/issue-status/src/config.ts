@@ -1,8 +1,4 @@
-import type { IssueStatusConfig } from "./api/types";
+import config from "virtual:issue-status/config";
+import type { ResolvedIssueStatusConfig } from "./api/types";
 
-const config = await import(
-  /* @vite-ignore */
-  __CONFIG_PATH__
-);
-
-export default config.default as IssueStatusConfig;
+export default config as ResolvedIssueStatusConfig;

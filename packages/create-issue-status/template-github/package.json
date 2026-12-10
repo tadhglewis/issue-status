@@ -8,6 +8,6 @@
     "preview": "issue-status preview"
   },
   "dependencies": {
-    "issue-status": "^0.1.3"
+    "issue-status": "^0.3.0"
   }
 }

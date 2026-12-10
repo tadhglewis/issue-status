@@ -6,17 +6,22 @@
   ],
   "scripts": {
     "dev:example": "pnpm --filter @issue-status/example dev",
-    "build:package": "pnpm --filter issue-status build",
+    "build:package": "pnpm --filter issue-status build:cli",
     "build:example": "pnpm --filter issue-status build:cli && pnpm --filter @issue-status/example build",
-    "test": "pnpm --filter issue-status test",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "pnpm -r lint",
+    "test": "pnpm -r test",
     "changeset": "changeset",
     "version": "changeset version",
     "prepare": "cp README.md packages/issue-status/README.md",
     "release": "pnpm prepare && changeset publish"
   },
   "devDependencies": {
-    "@changesets/cli": "^2.31.0",
-    "typescript": "^6.0.3"
+    "@changesets/cli": "^3.1.0",
+    "typescript": "~6.0.3"
   },
-  "packageManager": "pnpm@10.12.1"
+  "packageManager": "pnpm@12.28.0+sha512.1dbe73bc3b975a92803cb58b5e65e761ac22e60990e6bc5b5d89b73df616eec74aaee5f83290ddd628fec2988fe869fbfb88117f68a2c86c5d125bdab7321369",
+  "engines": {
+    "node": ">=22.12.0"
+  }
 }

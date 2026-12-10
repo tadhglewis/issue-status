@@ -286,6 +286,10 @@ ${PROVIDERS.map((p) => `  ${p.color(p.name.padEnd(12))} ${p.display}`).join(
     fs.readFileSync(path.join(templateDir, `package.json`), "utf-8")
   );
   pkg.name = packageName || getProjectName();
+  const latest = await latestVersion("issue-status");
+  if (latest) {
+    pkg.dependencies["issue-status"] = `^${latest}`;
+  }
   write("package.json", JSON.stringify(pkg, null, 2) + "\n");
 
   let configContent = fs.readFileSync(
@@ -333,6 +337,27 @@ ${PROVIDERS.map((p) => `  ${p.color(p.name.padEnd(12))} ${p.display}`).join(
   console.log();
 
   prompts.outro("Project created successfully!");
+};
+
+/**
+ * Looks up a package's latest version on the registry the user's package manager
+ * uses. Returns undefined when offline, so the template's bundled version is kept.
+ */
+const latestVersion = async (name: string): Promise<string | undefined> => {
+  const registry = (
+    process.env.npm_config_registry || "https://registry.npmjs.org/"
+  ).replace(/\/?$/, "/");
+
+  try {
+    const response = await fetch(`${registry}${name}/latest`, {
+      signal: AbortSignal.timeout(3000),
+    });
+    if (!response.ok) return undefined;
+    const { version } = (await response.json()) as { version?: unknown };
+    return typeof version === "string" ? version : undefined;
+  } catch {
+    return undefined;
+  }
 };
 
 const formatTargetDir = (targetDir: string | undefined) => {

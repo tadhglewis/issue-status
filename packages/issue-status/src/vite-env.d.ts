@@ -1,3 +1,7 @@
 /// <reference types="vite/client" />
 
-declare const __CONFIG_PATH__: string;
+declare module "virtual:issue-status/config" {
+  // Typed in src/config.ts.
+  const config: unknown;
+  export default config;
+}

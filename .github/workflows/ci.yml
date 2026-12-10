@@ -1,70 +1,90 @@
 name: CI
 
 on:
+  pull_request:
   push:
     branches:
       - master
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
+  check:
+    name: Check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - name: Install Dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Typecheck
+        run: pnpm typecheck
+      - name: Lint
+        run: pnpm lint
+      - name: Test
+        run: pnpm test
+      - name: Build example
+        run: pnpm build:example
+      - name: Upload example
+        if: github.event_name == 'push'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: ./apps/example/dist
+
   deploy_example:
+    name: Deploy example
+    if: github.event_name == 'push'
+    needs: check
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     permissions:
-      contents: read
       pages: write
       id-token: write
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v4
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-      - name: Install Dependencies
-        run: pnpm install --frozen-lockfile
-      - name: Build
-        run: pnpm run build:example
       - name: Setup Pages
-        uses: actions/configure-pages@v5
-      - name: Upload artifact
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: "./apps/example/dist"
+        uses: actions/configure-pages@v6
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
 
   release:
     name: Release
+    if: github.event_name == 'push'
+    needs: check
     runs-on: ubuntu-latest
+    # npm trusted publishing (OIDC): no npm token. pnpm exchanges the GitHub
+    # id-token for a short-lived npm token and publishes with provenance.
     permissions:
       contents: write
       issues: write
       pull-requests: write
       id-token: write
     steps:
-      - name: Checkout Repo
-        uses: actions/checkout@v4
-
+      - name: Checkout
+        uses: actions/checkout@v7
       - name: Setup pnpm
-        uses: pnpm/action-setup@v4
-
+        uses: pnpm/action-setup@v6
       - name: Setup Node.js
-        uses: actions/setup-node@v4
-
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
       - name: Install Dependencies
         run: pnpm install --frozen-lockfile
-
-      # - name: Run Tests
-      #   run: pnpm test || echo "No tests configured"
-
       - name: Create Release Pull Request or Publish to npm
-        id: changesets
-        uses: changesets/action@v1
+        uses: changesets/action@v2
         with:
-          publish: pnpm release
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+          publish-script: pnpm release
