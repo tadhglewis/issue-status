@@ -1,0 +1,352 @@
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import react from "@vitejs/plugin-react";
+import tailwindcss from "@tailwindcss/vite";
+import {
+  normalizePath,
+  runnerImport,
+  type HtmlTagDescriptor,
+  type Plugin,
+  type PluginOption,
+  type ResolvedConfig,
+} from "vite";
+import type { IssueStatusConfig } from "../api/types";
+
+export type IssueStatusPluginOptions = {
+  /**
+   * Path to the issue-status config file, relative to the Vite root.
+   * Defaults to the first `issue-status.config.{ts,mts,js,mjs}` found in the root.
+   */
+  configFile?: string;
+};
+
+const CONFIG_FILE_NAMES = [
+  "issue-status.config.ts",
+  "issue-status.config.mts",
+  "issue-status.config.js",
+  "issue-status.config.mjs",
+];
+
+const ASSET_EXTENSIONS = ["svg", "png", "ico", "webp", "avif", "jpg", "jpeg", "gif"];
+
+const MIME_TYPES: Record<string, string> = {
+  svg: "image/svg+xml",
+  png: "image/png",
+  ico: "image/x-icon",
+  webp: "image/webp",
+  avif: "image/avif",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  gif: "image/gif",
+};
+
+export const VIRTUAL_CONFIG_ID = "virtual:issue-status/config";
+const RESOLVED_VIRTUAL_CONFIG_ID = "\0" + VIRTUAL_CONFIG_ID;
+const ENTRY_ID = "/@issue-status/main.tsx";
+
+/** This package's root, whether running from dist/ or src/node/. */
+const packageRoot = (() => {
+  let dir = path.dirname(fileURLToPath(import.meta.url));
+  while (!fs.existsSync(path.join(dir, "package.json"))) {
+    const parent = path.dirname(dir);
+    if (parent === dir) throw new Error("[issue-status] package root not found");
+    dir = parent;
+  }
+  return dir;
+})();
+
+/** Absolute path of the app's browser entry, inside this package. */
+const appEntry = path.join(packageRoot, "src", "main.tsx");
+
+const escapeHtml = (value: string) =>
+  value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+
+const INDEX_HTML = `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  </head>
+  <body class="bg-gray-50 dark:bg-gray-900">
+    <div id="root"></div>
+    <script type="module" src="${ENTRY_ID}"></script>
+  </body>
+</html>
+`;
+
+type Asset = {
+  /** Absolute file path. */
+  file: string;
+  /** Whether the file lives in Vite's publicDir (served as-is, not hashed). */
+  public: boolean;
+};
+
+type Loaded = {
+  configFile: string;
+  config: IssueStatusConfig;
+  dependencies: string[];
+  logo?: Asset;
+  favicon?: Asset;
+};
+
+const findConfigFile = (root: string, configFile?: string) => {
+  if (configFile) {
+    const file = path.resolve(root, configFile);
+    if (!fs.existsSync(file)) {
+      throw new Error(`[issue-status] Config file not found: ${file}`);
+    }
+    return file;
+  }
+
+  const file = CONFIG_FILE_NAMES.map((name) => path.join(root, name)).find(
+    (file) => fs.existsSync(file),
+  );
+
+  if (!file) {
+    throw new Error(
+      `[issue-status] No config file found in ${root}. Create one of: ${CONFIG_FILE_NAMES.join(", ")}`,
+    );
+  }
+
+  return file;
+};
+
+/**
+ * Resolves `logo` or `favicon`. Explicit values are paths relative to the config
+ * file and must exist. When omitted, falls back to `public/<name>.*`.
+ */
+const resolveAsset = (
+  field: "logo" | "favicon",
+  value: string | undefined,
+  configFile: string,
+  publicDir: string | false,
+): Asset | undefined => {
+  if (value !== undefined) {
+    const file = path.resolve(path.dirname(configFile), value);
+
+    if (!fs.existsSync(file) || !fs.statSync(file).isFile()) {
+      throw new Error(
+        `[issue-status] \`${field}\` in ${path.basename(configFile)} points to "${value}", but ${file} does not exist. Paths are relative to the config file.`,
+      );
+    }
+
+    return {
+      file,
+      public: publicDir !== false && !path.relative(publicDir, file).startsWith(".."),
+    };
+  }
+
+  if (publicDir === false) {
+    return undefined;
+  }
+
+  const file = ASSET_EXTENSIONS.map((ext) =>
+    path.join(publicDir, `${field}.${ext}`),
+  ).find((file) => fs.existsSync(file));
+
+  return file ? { file, public: true } : undefined;
+};
+
+const loadIssueStatusConfig = async (
+  root: string,
+  publicDir: string | false,
+  options: IssueStatusPluginOptions,
+): Promise<Loaded> => {
+  const configFile = findConfigFile(root, options.configFile);
+
+  const { module, dependencies } = await runnerImport<{
+    default?: IssueStatusConfig;
+  }>(configFile, { root, configFile: false, logLevel: "error" });
+
+  const config = module.default;
+
+  if (!config || typeof config !== "object") {
+    throw new Error(
+      `[issue-status] ${configFile} must \`export default defineConfig({ ... })\`.`,
+    );
+  }
+  if (typeof config.name !== "string" || !config.name) {
+    throw new Error(`[issue-status] \`name\` is required in ${configFile}.`);
+  }
+  if (!config.provider) {
+    throw new Error(`[issue-status] \`provider\` is required in ${configFile}.`);
+  }
+
+  return {
+    configFile,
+    config,
+    dependencies: dependencies.map((dep) => path.resolve(root, dep)),
+    logo: resolveAsset("logo", config.logo, configFile, publicDir),
+    favicon: resolveAsset("favicon", config.favicon, configFile, publicDir),
+  };
+};
+
+/** URL to reference a public file from the browser bundle or HTML. */
+const publicUrl = (asset: Asset, publicDir: string) =>
+  normalizePath(path.relative(publicDir, asset.file));
+
+const corePlugin = (options: IssueStatusPluginOptions): Plugin => {
+  let resolved: ResolvedConfig;
+  let loaded: Loaded;
+
+  return {
+    name: "issue-status",
+
+    // Defaults only: anything set in the user's vite.config wins.
+    config: (userConfig) => ({
+      base: userConfig.base ?? "./",
+      build: {
+        target: userConfig.build?.target ?? "esnext",
+        emptyOutDir: userConfig.build?.emptyOutDir ?? true,
+      },
+      optimizeDeps: {
+        entries: [appEntry],
+      },
+    }),
+
+    async configResolved(config) {
+      resolved = config;
+
+      // The app and its dependencies (React etc.) belong to this package, so they may not
+      // be resolvable from the user's root (e.g. with pnpm). Resolve them through us.
+      // Vite falls back to the root if a package in the chain isn't found.
+      const viaPackage = (dep: string) =>
+        dep.includes(">") ? dep : `issue-status > ${dep}`;
+      for (const optimizeDeps of [
+        config.optimizeDeps,
+        config.environments.client?.optimizeDeps,
+      ]) {
+        if (optimizeDeps?.include) {
+          optimizeDeps.include = optimizeDeps.include.map(viaPackage);
+        }
+      }
+
+      loaded = await loadIssueStatusConfig(
+        config.root,
+        config.publicDir || false,
+        options,
+      );
+    },
+
+    resolveId(id) {
+      if (id === VIRTUAL_CONFIG_ID) return RESOLVED_VIRTUAL_CONFIG_ID;
+      if (id === ENTRY_ID) return appEntry;
+      // Vite's default build input is <root>/index.html, which we provide virtually.
+      if (id === path.join(resolved.root, "index.html")) return id;
+    },
+
+    load(id) {
+      if (id === RESOLVED_VIRTUAL_CONFIG_ID) {
+        const { configFile, logo } = loaded;
+        const lines = [
+          `import config from ${JSON.stringify(normalizePath(configFile))};`,
+        ];
+
+        if (logo && !logo.public) {
+          lines.push(`import logo from ${JSON.stringify(normalizePath(logo.file))};`);
+        } else if (logo) {
+          lines.push(
+            `const logo = import.meta.env.BASE_URL + ${JSON.stringify(publicUrl(logo, resolved.publicDir))};`,
+          );
+        } else {
+          lines.push(`const logo = undefined;`);
+        }
+
+        lines.push(`export default { ...config, logo, favicon: undefined };`);
+        return lines.join("\n");
+      }
+
+      if (id === path.join(resolved.root, "index.html")) {
+        return INDEX_HTML;
+      }
+    },
+
+    transformIndexHtml: {
+      // "pre" so Vite's HTML asset handling processes (and hashes) the favicon link.
+      order: "pre",
+      handler() {
+        const { config, favicon } = loaded;
+        const tags: HtmlTagDescriptor[] = [
+          { tag: "title", children: escapeHtml(config.name), injectTo: "head" },
+        ];
+
+        if (config.description) {
+          tags.push({
+            tag: "meta",
+            attrs: { name: "description", content: config.description },
+            injectTo: "head",
+          });
+        }
+
+        if (favicon) {
+          const ext = path.extname(favicon.file).slice(1).toLowerCase();
+          let href: string;
+
+          if (favicon.public) {
+            href = `%BASE_URL%${publicUrl(favicon, resolved.publicDir)}`;
+          } else if (resolved.command === "serve") {
+            href = `/@fs/${normalizePath(favicon.file).replace(/^\//, "")}`;
+          } else {
+            href = normalizePath(path.relative(resolved.root, favicon.file));
+            if (!href.startsWith(".")) href = `./${href}`;
+          }
+
+          tags.push({
+            tag: "link",
+            attrs: { rel: "icon", type: MIME_TYPES[ext], href },
+            injectTo: "head",
+          });
+        }
+
+        return tags;
+      },
+    },
+
+    configureServer(server) {
+      // Restart when the issue-status config (or anything it imports) changes,
+      // so the HTML metadata and asset resolution are reloaded.
+      const watched = new Set([loaded.configFile, ...loaded.dependencies]);
+      server.watcher.add([...watched]);
+      server.watcher.on("change", (file) => {
+        if (watched.has(path.resolve(file))) {
+          server.config.logger.info("[issue-status] config changed, restarting…", {
+            timestamp: true,
+          });
+          void server.restart();
+        }
+      });
+
+      // Serve the virtual index.html.
+      server.middlewares.use(async (req, res, next) => {
+        const url = req.url?.split("?")[0];
+        if (req.method !== "GET" || (url !== "/" && url !== "/index.html")) {
+          return next();
+        }
+
+        try {
+          const html = await server.transformIndexHtml(req.url!, INDEX_HTML);
+          res.setHeader("Content-Type", "text/html");
+          res.end(html);
+        } catch (error) {
+          next(error);
+        }
+      });
+    },
+  };
+};
+
+/**
+ * Vite plugin that turns a project containing an `issue-status.config.ts` into a status page.
+ * The `issue-status` CLI adds it for you; use it directly only when running Vite yourself.
+ */
+export const issueStatus = (
+  options: IssueStatusPluginOptions = {},
+): PluginOption[] => [react(), tailwindcss(), corePlugin(options)];
+
+export default issueStatus;

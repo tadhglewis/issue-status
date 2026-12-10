@@ -4,5 +4,7 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   test: {
     include: ["src/**/*.test.{ts,tsx}"],
+    // Builds through Vite in node; providers stub fetch per test.
+    environment: "node",
   },
 });

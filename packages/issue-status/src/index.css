@@ -1,4 +1,5 @@
-@import "tailwindcss";
+/* Only scan this package's source: the app is served from the user's project root. */
+@import "tailwindcss" source(".");
 @plugin "@tailwindcss/typography";
 
 @layer base {

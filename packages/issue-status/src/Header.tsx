@@ -4,7 +4,7 @@ export const Header = () => (
   <div className="flex items-center justify-center gap-4">
     {config.logo ? (
       <img
-        src="logo.svg"
+        src={config.logo}
         alt={`${config.name} logo`}
         className="max-h-30 w-auto"
       />

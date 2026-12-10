@@ -2,21 +2,30 @@
   "name": "issue-status",
   "version": "0.2.1",
   "type": "module",
+  "sideEffects": [
+    "**/*.css",
+    "./src/main.tsx",
+    "./src/i18n.ts"
+  ],
   "description": "A flexible, modern and blazingly fast ☄️ status page",
   "license": "MIT",
   "exports": {
     ".": "./src/index.ts",
-    "./providers": "./src/providers/index.ts"
+    "./providers": "./src/providers/index.ts",
+    "./vite": {
+      "types": "./dist/plugin.d.mts",
+      "default": "./dist/plugin.mjs"
+    }
   },
   "bin": {
     "issue-status": "./index.js"
   },
   "files": [
     "dist",
-    "index.html",
     "index.js",
     "src",
-    "vite.config.ts"
+    "!src/**/*.test.ts",
+    "!src/providers/test-utils.ts"
   ],
   "repository": {
     "type": "git",
@@ -38,12 +47,9 @@
     "issue-status"
   ],
   "scripts": {
-    "dev": "vite",
-    "build": "tsc -b && vite build",
     "build:cli": "tsdown",
     "dev:cli": "tsdown --watch",
     "lint": "eslint .",
-    "preview": "vite preview",
     "test": "vitest run",
     "prepublishOnly": "npm run build:cli",
     "typecheck": "tsc -b",
@@ -57,7 +63,7 @@
     "@tanstack/query-sync-storage-persister": "^5.108.7",
     "@tanstack/react-query": "^5.108.7",
     "@tanstack/react-query-persist-client": "^5.108.7",
-    "@vitejs/plugin-react-swc": "^4.3.3",
+    "@vitejs/plugin-react": "^6.3.1",
     "dayjs": "1.11.23",
     "i18next": "^27.2.11",
     "i18next-browser-languagedetector": "^8.3.1",
@@ -72,7 +78,6 @@
     "remark-parse": "^11.0.0",
     "remark-rehype": "^11.1.2",
     "tailwindcss": "^4.3.5",
-    "tsx": "^4.23.15",
     "vite": "^8.4.2"
   },
   "devDependencies": {

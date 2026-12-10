@@ -8,13 +8,19 @@ import "dayjs/locale/es";
 import "dayjs/locale/fr";
 import "dayjs/locale/de";
 
+// An explicit glob (rather than a variable import) so Vite also bundles the locales
+// when this package is installed in node_modules.
+const locales = import.meta.glob<{ default: Record<string, string> }>(
+  "./locales/*/*.json"
+);
+
 i18n
   .use(LanguageDetector)
   .use(initReactI18next)
   .use(
     resourcesToBackend(
-      async (language: string, namespace: string) =>
-        await import(`./locales/${language}/${namespace}.json`)
+      (language: string, namespace: string) =>
+        locales[`./locales/${language}/${namespace}.json`]?.()
     )
   )
   .init({

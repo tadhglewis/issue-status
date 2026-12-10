@@ -50,8 +50,45 @@ import { github } from "issue-status/providers";
 export default defineConfig({
   name: "My Status Page",
   description: "Status page for my services",
+  logo: "./assets/logo.svg", // optional
+  favicon: "./assets/favicon.svg", // optional
 
   provider: github({ owner: "your-github-username", repo: "your-repo-name" }),
+});
+```
+
+| Option        | Description                                                                                                  |
+| ------------- | ------------------------------------------------------------------------------------------------------------ |
+| `name`        | Page title, and the header text when there's no logo.                                                        |
+| `description` | Meta description.                                                                                            |
+| `logo`        | Path relative to the config file. Bundled and hashed. Defaults to `public/logo.*` if present, otherwise `name` is shown. |
+| `favicon`     | Path relative to the config file. Bundled and hashed. Defaults to `public/favicon.*` if present.             |
+| `provider`    | Where the data comes from. See [providers](#providers).                                                      |
+
+The build fails with a clear error if `logo` or `favicon` points to a missing file.
+
+### Customising Vite
+
+`issue-status` is a thin CLI over [Vite](https://vite.dev). Your project is the Vite root, so files in `public/` are copied as-is, and a `vite.config.ts` in your project is merged in. Use it to set [`base`](https://vite.dev/config/shared-options.html#base) (defaults to `./`), change `build.outDir` or add plugins:
+
+```typescript
+// vite.config.ts
+import { defineConfig } from "vite";
+
+export default defineConfig({
+  base: "/status/",
+});
+```
+
+To drive Vite yourself, add the plugin and run `vite` directly:
+
+```typescript
+// vite.config.ts
+import { defineConfig } from "vite";
+import { issueStatus } from "issue-status/vite";
+
+export default defineConfig({
+  plugins: [issueStatus()],
 });
 ```
 
