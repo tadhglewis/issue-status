@@ -24,7 +24,7 @@ There are four ideas, and that's all of it.
 
 **Issues are components and incidents.** With the GitHub or GitLab provider, a _component_ is an issue that stays open and holds a status label, like "API: operational". An _incident_ is an issue you open when something goes wrong and close when it's fixed. Labels tell them apart.
 
-**The render mode decides when data is fetched.** By default the page fetches live data in the browser. You can instead fetch at build time and rebuild whenever an issue changes, so the page loads instantly and keeps working when the API is down. Either way the output is plain static files.
+**The render mode decides when data is fetched.** By default the page fetches live data in the browser, every time someone opens it. You can instead fetch once at build time and bake the data into the page. Either way the output is plain static files.
 
 ## Quick start
 
@@ -48,14 +48,6 @@ npm, Yarn and Bun work too (`npm create issue-status@latest`).
 
 The output in `dist/` is a static site, so any static host works: GitHub Pages, GitLab Pages, Cloudflare, Netlify, Vercel and so on. [Vite's deployment guide](https://vite.dev/guide/static-deploy) covers most of them.
 
-**On GitHub Pages**, the GitHub template already includes a workflow, `.github/workflows/status-page.yml`, that builds and deploys the page on every push and every time an issue is opened, edited, labelled or closed. To turn it on:
-
-1. Keep your status issues in the same repository as the status page.
-2. In the repository's **Settings → Pages**, set the source to **GitHub Actions**.
-3. Push to `main`.
-
-If your issues live in another repository, trigger the workflow from there with a [`repository_dispatch`](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#repository_dispatch) event, or uncomment the `schedule` trigger in the workflow to rebuild on a timer.
-
 ## Configuration
 
 ```ts
@@ -68,7 +60,6 @@ export default defineConfig({
   logo: "./assets/logo.svg",
   favicon: "./assets/favicon.svg",
   provider: github({ owner: "acme", repo: "status" }),
-  render: "hybrid",
 });
 ```
 
@@ -79,8 +70,8 @@ export default defineConfig({
 | `logo`        | Path to an image, relative to the config file. If you leave it out, `public/logo.*` is used if there is one.   |
 | `favicon`     | Path to an icon, relative to the config file. If you leave it out, `public/favicon.*` is used if there is one. |
 | `provider`    | Where the data comes from. See [Providers](#providers).                                                        |
-| `render`      | `"client"` (default), `"hybrid"` or `"static"`. See [Render modes](#render-modes).                             |
-| `statusJson`  | In `hybrid` and `static` modes, also write the data to `dist/status.json`. Defaults to `true`.                 |
+| `render`      | `"client"` (default) or `"static"`. See [Render modes](#render-modes).                                         |
+| `statusJson`  | In `static` mode, also write the data to `dist/status.json`. Defaults to `true`.                               |
 
 Images set with `logo` and `favicon` are bundled with a content hash, so browsers never show a stale one. If a path doesn't exist, the build stops and tells you which one.
 
@@ -109,7 +100,7 @@ To group components, put the parent's name in the title: `CDN`, `CDN > Oceania`,
 
 Incident descriptions are Markdown, so the issue body is what people see. This repository has [issue templates](./.github/ISSUE_TEMPLATE/) for common updates that you can copy into yours.
 
-At build time the providers read `GITHUB_TOKEN` or `GITLAB_TOKEN` from the environment, which raises rate limits and lets you use a private repository. Tokens are never sent to the browser, so a private repository needs `render: "static"`.
+At build time the providers read `GITHUB_TOKEN` or `GITLAB_TOKEN` from the environment, which raises rate limits and lets you use a private repository. Tokens are never sent to the browser, so a private repository needs `render: "static"` and a rebuild whenever its issues change.
 
 ### Static data
 
@@ -170,20 +161,21 @@ export default defineConfig({
 
 ## Render modes
 
-Every mode builds a static site. They differ in when the provider runs.
+Both modes build a static site. They differ in when the provider runs.
 
-| Mode               | Provider runs                    | Use it when                                                           |
-| ------------------ | -------------------------------- | --------------------------------------------------------------------- |
-| `client` (default) | In the browser                   | You don't want to rebuild on changes. Data is always live.            |
-| `hybrid`           | At build time and in the browser | You rebuild when issues change and want the page to load instantly.   |
-| `static`           | At build time only               | You want the page to work without the API, or need a token or secret. |
+| Mode               | Provider runs       | Use it when                                                                        |
+| ------------------ | ------------------- | ---------------------------------------------------------------------------------- |
+| `client` (default) | In the browser      | Most pages, including GitHub and GitLab. Data is always live.                      |
+| `static`           | Once, at build time | Data only changes when you rebuild, or the provider needs a token or other secret. |
 
-A few details worth knowing:
+In `static` mode:
 
-- In `hybrid` mode, build-time data shows instantly while it's newer than the provider's `cacheTime` (10 minutes for GitHub). Older data is never shown as current: the page fetches live data, and only falls back to the build-time copy, labelled with its time, if that fetch fails.
-- In `static` mode the page shows when its data was fetched, and a failed fetch fails the build.
-- `hybrid` and `static` pages are only as fresh as their last build, so pair them with a rebuild on issue changes, like the [GitHub Pages workflow](#deploy).
-- Both write the data to `dist/status.json` (a [`StatusSnapshot`](./packages/issue-status/src/api/types.ts)) for other tools to read. Turn it off with `statusJson: false`.
+- The data is baked into `index.html`, and the page shows when it was last updated.
+- The provider and your config stay out of the browser bundle, so secrets read from `env` never reach the page.
+- If the fetch fails, the build fails, so you never deploy an empty page.
+- The data is also written to `dist/status.json` (a [`StatusSnapshot`](./packages/issue-status/src/api/types.ts)) for other tools to read. Turn it off with `statusJson: false`.
+
+A static page is only as fresh as its last build, so rebuild it whenever your data changes.
 
 ## Customising Vite
 
