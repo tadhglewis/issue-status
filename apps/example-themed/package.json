@@ -1,0 +1,14 @@
+{
+  "name": "@issue-status/example-themed",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "issue-status dev",
+    "build": "issue-status build",
+    "preview": "issue-status preview"
+  },
+  "devDependencies": {
+    "issue-status": "workspace:*"
+  }
+}

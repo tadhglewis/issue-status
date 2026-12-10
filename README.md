@@ -115,6 +115,8 @@ body {
 }
 ```
 
+[`apps/example-themed`](apps/example-themed) uses both to make a page that looks like a terminal.
+
 ### Rendering
 
 | Mode               | Provider runs       | Notes                                                               |
