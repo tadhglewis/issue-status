@@ -118,13 +118,13 @@ export default defineConfig({
 
 #### Labels
 
-| Type        | Labels                                                                                                           |
-| ----------- | ---------------------------------------------------------------------------------------------------------------- |
-| Component   | `issue status`, `component` and one of `operational`, `degraded performance`, `partial outage` or `major outage` |
-| Incident    | `issue status`, `incident`                                                                                       |
-| Maintenance | `issue status`, `incident`, `maintenance` (shown as "Scheduled" instead of "Active")                             |
+| To show…    | Add these labels                                                                                                 | Notes                                                |
+| ----------- | ---------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| A component | `issue status`, `component` and one of `operational`, `degraded performance`, `partial outage` or `major outage` | Keep it open. Change the label to change the status. |
+| An incident | `issue status`, `incident`                                                                                       | Close it when it's resolved.                         |
+| Maintenance | `issue status`, `incident`, `maintenance`                                                                        | Shown as "Scheduled" instead of "Active".            |
 
-Close an incident issue to resolve it. Create subcomponents by naming issues `CDN`, `CDN > Oceania`, `CDN > Southeast Asia`.
+Create subcomponents by naming issues `CDN`, `CDN > Oceania`, `CDN > Southeast Asia`.
 
 #### Limitations
 
@@ -150,13 +150,13 @@ export default defineConfig({
 
 #### Labels
 
-| Type        | Labels                                                                                                           |
-| ----------- | ---------------------------------------------------------------------------------------------------------------- |
-| Component   | `issue status`, `component` and one of `operational`, `degraded performance`, `partial outage` or `major outage` |
-| Incident    | `issue status`, `incident`                                                                                       |
-| Maintenance | `issue status`, `incident`, `maintenance` (shown as "Scheduled" instead of "Active")                             |
+| To show…    | Add these labels                                                                                                 | Notes                                                |
+| ----------- | ---------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| A component | `issue status`, `component` and one of `operational`, `degraded performance`, `partial outage` or `major outage` | Keep it open. Change the label to change the status. |
+| An incident | `issue status`, `incident`                                                                                       | Close it when it's resolved.                         |
+| Maintenance | `issue status`, `incident`, `maintenance`                                                                        | Shown as "Scheduled" instead of "Active".            |
 
-Close an incident issue to resolve it. Create subcomponents by naming issues `CDN`, `CDN > Oceania`, `CDN > Southeast Asia`.
+Create subcomponents by naming issues `CDN`, `CDN > Oceania`, `CDN > Southeast Asia`.
 
 #### Limitations
 
