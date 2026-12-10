@@ -208,7 +208,7 @@ importers:
         version: link:../../packages/issue-status
 
   apps/example-themed:
-    devDependencies:
+    dependencies:
       issue-status:
         specifier: workspace:*
         version: link:../../packages/issue-status

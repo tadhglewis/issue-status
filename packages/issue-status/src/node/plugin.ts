@@ -322,6 +322,7 @@ export const stripViteKey = (
   const rest = code.slice(end).match(/^\s*,/);
   if (rest) end += rest[0].length;
   return code.slice(0, property.start) + code.slice(end);
+};
 
 /** `majorOutage: "red"` becomes `--major-outage: red;` */
 const themeVariables = (colors: ThemeColors = {}) =>
