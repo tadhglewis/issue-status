@@ -322,7 +322,10 @@ export default defineConfig({
   // 0.2
   staticProvider({ components, incidents, historicalIncidents });
   // 0.3
-  staticProvider({ components, incidents: [...incidents, ...historicalIncidents] });
+  staticProvider({
+    components,
+    incidents: [...incidents, ...historicalIncidents],
+  });
   ```
 
 - Custom providers: replace `getComponents`, `getIncidents` and `getHistoricalIncidents` with one `load()` that returns `{ components, incidents }`. See [Custom Provider](#custom-provider).
