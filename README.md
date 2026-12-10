@@ -50,20 +50,27 @@ import { github } from "issue-status/providers";
 export default defineConfig({
   name: "My Status Page",
   description: "Status page for my services",
-  logo: "./logo.svg", // optional, defaults to public/logo.*
-  favicon: "./favicon.svg", // optional, defaults to public/favicon.*
-  render: "client", // optional, "client" or "static"
+  logo: "./logo.svg",
+  favicon: "./favicon.svg",
 
   provider: github({ owner: "your-github-username", repo: "your-repo-name" }),
 });
 ```
 
-`logo` and `favicon` paths are relative to the config file.
+| Option        | Description                                                                  |
+| ------------- | ---------------------------------------------------------------------------- |
+| `name`        | Page title. Shown in the header when there's no logo.                        |
+| `description` | Meta description.                                                            |
+| `logo`        | Path relative to the config file. Defaults to `public/logo.*` if present.    |
+| `favicon`     | Path relative to the config file. Defaults to `public/favicon.*` if present. |
+| `render`      | `"client"` (default) or `"static"`. See [rendering](#rendering).             |
+| `statusJson`  | Write `dist/status.json` in `static` mode. Defaults to `true`.               |
+| `provider`    | Where the data comes from. See [providers](#providers).                      |
 
 ### Rendering
 
 - `client` (default) - the page fetches data from the provider in the browser.
-- `static` - the provider runs once at build time and the data is baked into the page. Rebuild to update it. Also writes `dist/status.json` (disable with `statusJson: false`).
+- `static` - the provider runs once at build time and the data is baked into the page. Rebuild to update it.
 
 ### Vite
 
