@@ -11,7 +11,12 @@ import {
   type PluginOption,
   type ResolvedConfig,
 } from "vite";
-import type { IssueStatusConfig } from "../api/types";
+import { loadSnapshot, resolveRenderMode } from "../api/snapshot";
+import type {
+  IssueStatusConfig,
+  RenderMode,
+  StatusSnapshot,
+} from "../api/types";
 
 export type IssueStatusPluginOptions = {
   /**
@@ -52,6 +57,8 @@ const MIME_TYPES: Record<string, string> = {
 
 export const VIRTUAL_CONFIG_ID = "virtual:issue-status/config";
 const RESOLVED_VIRTUAL_CONFIG_ID = "\0" + VIRTUAL_CONFIG_ID;
+/** Id of the `<script type="application/json">` holding the build-time snapshot. */
+export const SNAPSHOT_ELEMENT_ID = "issue-status-snapshot";
 const ENTRY_ID = "/@issue-status/main.tsx";
 
 /** This package's root, whether running from dist/ or src/node/. */
@@ -100,6 +107,7 @@ type Asset = {
 type Loaded = {
   configFile: string;
   config: IssueStatusConfig;
+  render: RenderMode;
   dependencies: string[];
   logo?: Asset;
   favicon?: Asset;
@@ -190,10 +198,15 @@ const loadIssueStatusConfig = async (
       `[issue-status] \`provider\` is required in ${configFile}.`,
     );
   }
-
+  if (typeof config.provider.load !== "function") {
+    throw new Error(
+      `[issue-status] The provider in ${configFile} has no \`load()\` function. Providers now return all their data from one \`load()\` call: see "Custom providers" in the README.`,
+    );
+  }
   return {
     configFile,
     config,
+    render: resolveRenderMode(config.provider, config.render),
     dependencies: dependencies.map((dep) => path.resolve(root, dep)),
     logo: resolveAsset("logo", config.logo, configFile, publicDir),
     favicon: resolveAsset("favicon", config.favicon, configFile, publicDir),
@@ -207,6 +220,27 @@ const publicUrl = (asset: Asset, publicDir: string) =>
 const corePlugin = (options: IssueStatusPluginOptions): Plugin => {
   let resolved: ResolvedConfig;
   let loaded: Loaded;
+  /** The snapshot inlined into the page, if any, for status.json. */
+  let snapshot: StatusSnapshot | undefined;
+
+  /** Fetches the build-time snapshot, or undefined if this page doesn't get one. */
+  const fetchSnapshot = async (): Promise<StatusSnapshot | undefined> => {
+    const { render, config } = loaded;
+    if (render !== "static") return undefined;
+
+    try {
+      return await loadSnapshot(config.provider, {
+        runtime: "node",
+        env: process.env,
+      });
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      throw new Error(
+        `[issue-status] Couldn't load status data at build time (render: "static"): ${reason}`,
+        { cause: error },
+      );
+    }
+  };
 
   return {
     name: "issue-status",
@@ -256,10 +290,24 @@ const corePlugin = (options: IssueStatusPluginOptions): Plugin => {
 
     load(id) {
       if (id === RESOLVED_VIRTUAL_CONFIG_ID) {
-        const { configFile, logo } = loaded;
-        const lines = [
-          `import config from ${JSON.stringify(normalizePath(configFile))};`,
-        ];
+        const { configFile, config, render, logo } = loaded;
+        const meta = JSON.stringify({
+          name: config.name,
+          description: config.description,
+          render,
+        });
+        const lines: string[] = [];
+
+        // Static pages never call the provider, so the config file (and any secrets
+        // or server-only code it uses) stays out of the bundle.
+        if (render === "static") {
+          lines.push(`const provider = undefined;`);
+        } else {
+          lines.push(
+            `import config from ${JSON.stringify(normalizePath(configFile))};`,
+            `const provider = config.provider;`,
+          );
+        }
 
         if (logo && !logo.public) {
           lines.push(
@@ -273,7 +321,7 @@ const corePlugin = (options: IssueStatusPluginOptions): Plugin => {
           lines.push(`const logo = undefined;`);
         }
 
-        lines.push(`export default { ...config, logo, favicon: undefined };`);
+        lines.push(`export default { ...${meta}, logo, provider };`);
         return lines.join("\n");
       }
 
@@ -282,14 +330,38 @@ const corePlugin = (options: IssueStatusPluginOptions): Plugin => {
       }
     },
 
+    generateBundle() {
+      if (snapshot && loaded.config.statusJson !== false) {
+        this.emitFile({
+          type: "asset",
+          fileName: "status.json",
+          source: JSON.stringify(snapshot, null, 2) + "\n",
+        });
+      }
+    },
+
     transformIndexHtml: {
       // "pre" so Vite's HTML asset handling processes (and hashes) the favicon link.
       order: "pre",
-      handler() {
+      async handler() {
         const { config, favicon } = loaded;
         const tags: HtmlTagDescriptor[] = [
           { tag: "title", children: escapeHtml(config.name), injectTo: "head" },
         ];
+
+        // The snapshot goes in the HTML rather than the JS bundle, so a page's data
+        // can be replaced (e.g. by a hosting service) without rebuilding its code.
+        // Runs per request in dev, so static pages refetch on every reload.
+        snapshot = await fetchSnapshot();
+        if (snapshot) {
+          tags.push({
+            tag: "script",
+            attrs: { type: "application/json", id: SNAPSHOT_ELEMENT_ID },
+            // Escaping "<" keeps "</script>" in incident text from ending the element.
+            children: JSON.stringify(snapshot).replace(/</g, "\\u003c"),
+            injectTo: "head",
+          });
+        }
 
         if (config.description) {
           tags.push({

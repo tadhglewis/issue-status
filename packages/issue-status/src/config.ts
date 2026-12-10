@@ -1,4 +1,15 @@
 import config from "virtual:issue-status/config";
-import type { ResolvedIssueStatusConfig } from "./api/types";
+import type { ResolvedIssueStatusConfig, StatusSnapshot } from "./api/types";
 
 export default config as ResolvedIssueStatusConfig;
+
+/**
+ * The data fetched at build time, in `static` mode. It lives in the
+ * HTML so it can be replaced without rebuilding the page's code.
+ */
+export const buildSnapshot = (() => {
+  const element = document.getElementById("issue-status-snapshot");
+  return element?.textContent
+    ? (JSON.parse(element.textContent) as StatusSnapshot)
+    : undefined;
+})();

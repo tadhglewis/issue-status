@@ -9,9 +9,8 @@ import type { Provider } from "../api/types";
  *
  * @example
  * export const myProvider = defineProvider(({ url }: { url: string }) => ({
- *   getComponents: async () => (await fetch(`${url}/components`)).json(),
- *   getIncidents: async () => (await fetch(`${url}/incidents`)).json(),
- *   getHistoricalIncidents: async () => (await fetch(`${url}/history`)).json(),
+ *   // Returns { components, incidents }.
+ *   load: async ({ signal }) => (await fetch(url, { signal })).json(),
  * }));
  */
 export const defineProvider =

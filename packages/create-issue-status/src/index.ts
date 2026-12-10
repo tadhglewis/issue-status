@@ -256,31 +256,20 @@ ${PROVIDERS.map((p) => `  ${p.color(p.name.padEnd(12))} ${p.display}`).join(
     "..",
     "template-" + template,
   );
-  const write = (file: string, content?: string) => {
-    const targetPath = path.join(root, file);
-    if (content) {
-      fs.writeFileSync(targetPath, content);
-    } else {
-      copy(path.join(templateDir, file), targetPath);
-    }
-  };
+  const write = (file: string, content: string) =>
+    fs.writeFileSync(path.join(root, file), content);
 
+  // Dotfiles are stored as `_name` (npm drops .gitignore from published
+  // packages) and renamed on copy, e.g. _gitignore → .gitignore, _github → .github.
   const files = fs.readdirSync(templateDir);
   for (const file of files.filter(
-    (f) =>
-      f !== "package.json" &&
-      f !== "issue-status.config.ts" &&
-      f !== "_gitignore",
+    (f) => f !== "package.json" && f !== "issue-status.config.ts",
   )) {
-    write(file);
+    copy(
+      path.join(templateDir, file),
+      path.join(root, file.replace(/^_/, ".")),
+    );
   }
-
-  // Copy _gitignore and rename to .gitignore
-  const gitignoreContent = fs.readFileSync(
-    path.join(templateDir, "_gitignore"),
-    "utf-8",
-  );
-  write(".gitignore", gitignoreContent);
 
   const pkg = JSON.parse(
     fs.readFileSync(path.join(templateDir, `package.json`), "utf-8"),

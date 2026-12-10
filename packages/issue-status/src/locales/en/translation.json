@@ -12,5 +12,6 @@
   "operational": "Operational",
   "degraded_performance": "Degraded Performance",
   "major_outage": "Major Outage",
-  "unknown": "Unknown"
+  "unknown": "Unknown",
+  "updated_at": "Updated {{time}}"
 }

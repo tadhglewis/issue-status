@@ -64,8 +64,23 @@ export default defineConfig({
 | `logo`        | Path relative to the config file. Bundled and hashed. Defaults to `public/logo.*` if present, otherwise `name` is shown. |
 | `favicon`     | Path relative to the config file. Bundled and hashed. Defaults to `public/favicon.*` if present.                         |
 | `provider`    | Where the data comes from. See [providers](#providers).                                                                  |
+| `render`      | When the provider is called: `"client"` (default) or `"static"`. See [rendering](#rendering).                            |
+| `statusJson`  | Write the build-time data to `status.json` next to the page. Defaults to `true`.                                         |
 
 The build fails with a clear error if `logo` or `favicon` points to a missing file.
+
+### Rendering
+
+`render` decides when the provider is called. Every mode builds a static site you can host anywhere.
+
+| Mode               | Provider runs                     | Good for                                                                                                                                                                                                                                                                     |
+| ------------------ | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `client` (default) | In the browser on every page load | Most pages, including the GitHub and GitLab providers. Data is always live.                                                                                                                                                                                                  |
+| `static`           | Once, at build time               | Data that only changes when you rebuild, such as `staticProvider`, or providers that need a secret. The provider never reaches the browser, so it can read secrets from environment variables. The page shows when its data was fetched, and a failed fetch fails the build. |
+
+In `static` mode the data is embedded in `index.html` and also written to `dist/status.json` (a [`StatusSnapshot`](./packages/issue-status/src/api/types.ts)), for other tools to read. Set `statusJson: false` to skip it.
+
+The `github` and `gitlab` providers read `GITHUB_TOKEN` or `GITLAB_TOKEN` from the environment at build time, which raises rate limits and allows private repositories. Tokens are never sent from the browser, so a private repository needs `render: "static"` and a rebuild whenever its issues change.
 
 ### Customising Vite
 
@@ -203,6 +218,7 @@ export default defineConfig({
         status: "degradedPerformance",
       },
     ],
+    // Active incidents and maintenance first, then resolved ones (`active: false`).
     incidents: [
       {
         id: "1",
@@ -213,8 +229,6 @@ export default defineConfig({
         scheduled: false,
         active: true,
       },
-    ],
-    historicalIncidents: [
       {
         id: "2",
         title: "Database Maintenance",
@@ -230,16 +244,21 @@ export default defineConfig({
 
 ### Custom providers
 
-A provider is a set of functions returning plain data. Use `defineProvider` to create one. Stick to `fetch` and plain objects (no React or browser-only APIs) so a provider works wherever it runs.
+A provider has one `load()` function that returns `{ components, incidents }`. Use `defineProvider` to create one. Stick to `fetch` and plain objects (no React, DOM or Node-only APIs) so a provider works at build time and in the browser.
 
 ```typescript
 import { defineConfig, defineProvider } from "issue-status";
 
 const myProvider = defineProvider(({ url }: { url: string }) => ({
-  getComponents: async () => (await fetch(`${url}/components`)).json(),
-  getIncidents: async () => (await fetch(`${url}/incidents`)).json(),
-  getHistoricalIncidents: async () => (await fetch(`${url}/history`)).json(),
-  cacheTime: 60 * 1000, // optional, ms to cache responses in the browser
+  load: async ({ runtime, env, signal }) => {
+    // `env` holds environment variables at build time and is empty in the browser.
+    const headers =
+      runtime === "node" ? { Authorization: `Bearer ${env.MY_API_KEY}` } : {};
+    const response = await fetch(url, { headers, signal });
+    return response.json(); // { components: [...], incidents: [...] }
+  },
+  cacheTime: 60 * 1000, // optional, ms the browser treats data as fresh
+  runtimes: ["node"], // optional, where it can run; this one needs a secret, so build time only
 }));
 
 export default defineConfig({

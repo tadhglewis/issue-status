@@ -1,6 +1,15 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { github } from "./github";
+import type { Provider, ProviderContext } from "../api/types";
 import { mockFetch, requestedUrls } from "./test-utils";
+
+const load = (provider: Provider, context: Partial<ProviderContext> = {}) =>
+  Promise.resolve(provider.load({ runtime: "browser", env: {}, ...context }));
+
+const closedRequest = (fetchMock: ReturnType<typeof mockFetch>) =>
+  requestedUrls(fetchMock).find(
+    (url) => url.searchParams.get("state") === "closed",
+  )!;
 
 const label = (name: string) => ({ id: name.length, name });
 
@@ -101,7 +110,7 @@ describe("github", () => {
   test("builds the component hierarchy from labelled issues", async () => {
     mockFetch(route);
 
-    expect(await provider().getComponents()).toEqual([
+    expect((await load(provider())).components).toEqual([
       {
         id: "4",
         name: "CDN",
@@ -115,10 +124,11 @@ describe("github", () => {
     ]);
   });
 
-  test("maps open issues to active incidents", async () => {
+  test("maps open issues to active incidents, then closed ones", async () => {
     mockFetch(route);
 
-    expect(await provider().getIncidents()).toEqual([
+    const { incidents } = await load(provider());
+    expect(incidents.filter((incident) => incident.active)).toEqual([
       {
         id: "12",
         title: "Our services may be temporarily unavailable",
@@ -141,7 +151,8 @@ describe("github", () => {
   test("fetches closed incidents from the last 14 days", async () => {
     const fetchMock = mockFetch(route);
 
-    expect(await provider().getHistoricalIncidents()).toEqual([
+    const { incidents } = await load(provider());
+    expect(incidents.filter((incident) => !incident.active)).toEqual([
       {
         id: "11",
         title: "Resolved outage",
@@ -152,8 +163,9 @@ describe("github", () => {
       },
     ]);
 
-    const [url] = requestedUrls(fetchMock);
-    expect(url.searchParams.get("since")).toBe("2024-05-18T00:00:00.000Z");
+    expect(closedRequest(fetchMock).searchParams.get("since")).toBe(
+      "2024-05-18T00:00:00.000Z",
+    );
   });
 
   test("caches for 10 minutes", () => {
@@ -167,15 +179,17 @@ describe("github", () => {
             ...openIncidents,
             { ...openIncidents[0], id: 99, pull_request: { url: "x" } },
           ]
-        : undefined,
+        : [],
     );
 
-    const incidents = await provider().getIncidents();
+    const { incidents } = await load(provider());
     expect(incidents.map((incident) => incident.id)).toEqual(["12", "13"]);
   });
 
   test("follows Link pagination", async () => {
     const fetchMock = mockFetch((url) => {
+      if (url.searchParams.get("labels") !== "issue status,component")
+        return [];
       if (url.searchParams.get("page") === "2") return [componentIssues[2]];
       return new Response(JSON.stringify([componentIssues[3]]), {
         headers: {
@@ -184,12 +198,13 @@ describe("github", () => {
       });
     });
 
-    const components = await provider().getComponents();
+    const { components } = await load(provider());
     expect(components.map((component) => component.name)).toEqual([
       "Payment Processor",
       "Website",
     ]);
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    // Two pages of components, one each of open and closed incidents.
+    expect(fetchMock).toHaveBeenCalledTimes(4);
     expect(requestedUrls(fetchMock)[0].searchParams.get("per_page")).toBe(
       "100",
     );
@@ -198,13 +213,11 @@ describe("github", () => {
   test("uses a custom history window", async () => {
     const fetchMock = mockFetch(route);
 
-    await github({
-      owner: "tadhglewis",
-      repo: "issue-status",
-      historyDays: 30,
-    }).getHistoricalIncidents();
+    await load(
+      github({ owner: "tadhglewis", repo: "issue-status", historyDays: 30 }),
+    );
 
-    expect(requestedUrls(fetchMock)[0].searchParams.get("since")).toBe(
+    expect(closedRequest(fetchMock).searchParams.get("since")).toBe(
       "2024-05-02T00:00:00.000Z",
     );
   });
@@ -215,8 +228,22 @@ describe("github", () => {
         new Response("rate limited", { status: 403, statusText: "Forbidden" }),
     );
 
-    await expect(provider().getComponents()).rejects.toThrow(
+    await expect(load(provider())).rejects.toThrow(
       "Request to https://api.github.com failed: 403 Forbidden",
     );
+  });
+
+  test("sends GITHUB_TOKEN at build time only", async () => {
+    const authHeaders = async (runtime: ProviderContext["runtime"]) => {
+      const fetchMock = mockFetch(route);
+      await load(provider(), { runtime, env: { GITHUB_TOKEN: "secret" } });
+      return fetchMock.mock.calls.map(
+        ([, init]) =>
+          (init?.headers as Record<string, string> | undefined)?.Authorization,
+      );
+    };
+
+    expect(await authHeaders("node")).toEqual(Array(3).fill("Bearer secret"));
+    expect(await authHeaders("browser")).toEqual(Array(3).fill(undefined));
   });
 });
