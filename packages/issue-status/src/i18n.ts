@@ -2,11 +2,11 @@ import resourcesToBackend from "i18next-resources-to-backend";
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
 import LanguageDetector from "i18next-browser-languagedetector";
-import dayjs from "dayjs/esm";
+import dayjs from "dayjs";
 
-import "dayjs/esm/locale/es";
-import "dayjs/esm/locale/fr";
-import "dayjs/esm/locale/de";
+import "dayjs/locale/es";
+import "dayjs/locale/fr";
+import "dayjs/locale/de";
 
 i18n
   .use(LanguageDetector)

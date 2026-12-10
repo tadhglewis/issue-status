@@ -1,4 +1,4 @@
-import dayjs from "dayjs/esm";
+import dayjs from "dayjs";
 import type { ComponentType, Provider } from "../api/types";
 import { Gitlab, type IssueSchemaWithBasicLabels } from "@gitbeaker/rest";
 
@@ -88,14 +88,13 @@ export const gitlab = ({
       projectId,
       labels: "issue status,incident",
       state,
-      updatedAfter:
-        state === "opened"
-          ? undefined
-          : dayjs().subtract(14, "days").toISOString(),
+      ...(state === "closed" && {
+        updatedAfter: dayjs().subtract(14, "days").toISOString(),
+      }),
     });
 
     return data.map((issue) => {
-      const isScheduled = issue.labels.includes("maintenance");
+      const isScheduled = (issue.labels as unknown as string[]).includes("maintenance");
 
       return {
         id: issue.id.toString(),

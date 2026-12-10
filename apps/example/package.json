@@ -6,10 +6,9 @@
   "scripts": {
     "dev": "issue-status dev",
     "build": "issue-status build",
-    "init": "issue-status init"
+    "preview": "issue-status preview"
   },
   "devDependencies": {
     "issue-status": "workspace:*"
-  },
-  "packageManager": "pnpm@10.12.1"
+  }
 }

@@ -23,7 +23,7 @@ Special thanks to [my sponsors](https://github.com/sponsors/tadhglewis) for thei
 ## Usage
 
 ```bash
-# Scaffhold your status page repository
+# Scaffold your status page repository
 pnpm create issue-status
 
 # Start development server
@@ -39,19 +39,19 @@ For deployment options and guides, see the [Vite static deployment documentation
 
 ### Configuration
 
-`pnpm create issue-status` will scaffhold a new status page repository and guide you through the configuration.
+`pnpm create issue-status` will scaffold a new status page repository and guide you through the configuration.
 
 You can make further configurations to the `issue-status.config.ts` file with the below syntax:
 
 ```typescript
 import { defineConfig } from "issue-status";
-import { github, static } from "issue-status/providers";
+import { github } from "issue-status/providers";
 
 export default defineConfig({
   name: "My Status Page",
   description: "Status page for my services",
 
-  provider: yourProvider({...})
+  provider: github({ owner: "your-github-username", repo: "your-repo-name" }),
 });
 ```
 

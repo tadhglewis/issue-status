@@ -7,7 +7,7 @@ import ReactMarkdown from "react-markdown";
 import type { IncidentType } from "../api/types";
 import { useTranslation } from "react-i18next";
 
-import dayjs from "dayjs/esm";
+import dayjs from "dayjs";
 import rehypeRaw from "rehype-raw";
 
 export const Incident = ({
