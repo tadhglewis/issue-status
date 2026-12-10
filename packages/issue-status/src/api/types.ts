@@ -70,19 +70,6 @@ export type Provider = {
 };
 
 /**
- * The provider shape before 0.3: one function per list.
- *
- * @deprecated Return `{ components, incidents }` from a single `load()` instead.
- * Still accepted, with a build warning, and will be removed in a future release.
- */
-export type LegacyProvider = {
-  getComponents: () => Promise<ComponentType[]> | ComponentType[];
-  getIncidents: () => Promise<IncidentType[]> | IncidentType[];
-  getHistoricalIncidents: () => Promise<IncidentType[]> | IncidentType[];
-  cacheTime?: number;
-};
-
-/**
  * When the provider is called.
  *
  * - `client`: in the visitor's browser on every page load.
@@ -108,7 +95,7 @@ export type IssueStatusConfig = {
    * Defaults to `public/logo.{svg,png,...}` if present; otherwise `name` is shown.
    */
   logo?: string;
-  provider: Provider | LegacyProvider;
+  provider: Provider;
   /**
    * When the provider is called: `client`, `static` or `hybrid`. Defaults to `client`,
    * or `static` for providers that only run at build time.

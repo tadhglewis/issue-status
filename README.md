@@ -255,7 +255,7 @@ export default defineConfig({
 
 ### Custom providers
 
-A provider has one `load()` function that returns `{ components, incidents }`. (Providers written for 0.2 with `getComponents`, `getIncidents` and `getHistoricalIncidents` still work, with a deprecation warning.) Use `defineProvider` to create one. Stick to `fetch` and plain objects (no React, DOM or Node-only APIs) so a provider works at build time and in the browser.
+A provider has one `load()` function that returns `{ components, incidents }`. Use `defineProvider` to create one. Stick to `fetch` and plain objects (no React, DOM or Node-only APIs) so a provider works at build time and in the browser.
 
 ```typescript
 import { defineConfig, defineProvider } from "issue-status";

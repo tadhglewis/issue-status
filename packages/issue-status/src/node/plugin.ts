@@ -11,15 +11,9 @@ import {
   type PluginOption,
   type ResolvedConfig,
 } from "vite";
-import {
-  isLegacyProvider,
-  loadSnapshot,
-  resolveRenderMode,
-  toProvider,
-} from "../api/snapshot";
+import { loadSnapshot, resolveRenderMode } from "../api/snapshot";
 import type {
   IssueStatusConfig,
-  Provider,
   RenderMode,
   StatusSnapshot,
 } from "../api/types";
@@ -113,10 +107,6 @@ type Asset = {
 type Loaded = {
   configFile: string;
   config: IssueStatusConfig;
-  /** The config's provider, adapted to `load()` if it uses the old shape. */
-  provider: Provider;
-  /** Whether the config uses the deprecated three-function provider shape. */
-  legacyProvider: boolean;
   render: RenderMode;
   dependencies: string[];
   logo?: Asset;
@@ -208,23 +198,15 @@ const loadIssueStatusConfig = async (
       `[issue-status] \`provider\` is required in ${configFile}.`,
     );
   }
-  const legacyProvider = isLegacyProvider(config.provider);
-  if (
-    !legacyProvider &&
-    typeof (config.provider as Partial<Provider>).load !== "function"
-  ) {
+  if (typeof config.provider.load !== "function") {
     throw new Error(
-      `[issue-status] The provider in ${configFile} has no \`load()\` function. Providers return all their data from one \`load()\` call: see "Custom providers" in the README.`,
+      `[issue-status] The provider in ${configFile} has no \`load()\` function. Providers now return all their data from one \`load()\` call: see "Custom providers" in the README.`,
     );
   }
-  const provider = toProvider(config.provider);
-
   return {
     configFile,
     config,
-    provider,
-    legacyProvider,
-    render: resolveRenderMode(provider, config.render),
+    render: resolveRenderMode(config.provider, config.render),
     dependencies: dependencies.map((dep) => path.resolve(root, dep)),
     logo: resolveAsset("logo", config.logo, configFile, publicDir),
     favicon: resolveAsset("favicon", config.favicon, configFile, publicDir),
@@ -243,7 +225,7 @@ const corePlugin = (options: IssueStatusPluginOptions): Plugin => {
 
   /** Fetches the build-time snapshot, or undefined if this page doesn't get one. */
   const fetchSnapshot = async (): Promise<StatusSnapshot | undefined> => {
-    const { render, provider } = loaded;
+    const { render, config } = loaded;
 
     // Hybrid pages fetch in the browser anyway, so dev skips the extra request.
     if (
@@ -254,7 +236,7 @@ const corePlugin = (options: IssueStatusPluginOptions): Plugin => {
     }
 
     try {
-      return await loadSnapshot(provider, {
+      return await loadSnapshot(config.provider, {
         runtime: "node",
         env: process.env,
       });
@@ -312,12 +294,6 @@ const corePlugin = (options: IssueStatusPluginOptions): Plugin => {
         config.publicDir || false,
         options,
       );
-
-      if (loaded.legacyProvider) {
-        config.logger.warn(
-          `[issue-status] The provider in ${path.basename(loaded.configFile)} uses getComponents/getIncidents/getHistoricalIncidents, which is deprecated. Return { components, incidents } from a single load() instead: see "Custom providers" in the README.`,
-        );
-      }
     },
 
     resolveId(id) {

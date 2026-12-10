@@ -1,5 +1,4 @@
 import type {
-  LegacyProvider,
   Provider,
   ProviderContext,
   RenderMode,
@@ -7,35 +6,6 @@ import type {
 } from "./types";
 
 export const SCHEMA_VERSION = 1;
-
-export const isLegacyProvider = (
-  provider: Provider | LegacyProvider,
-): provider is LegacyProvider =>
-  typeof (provider as Partial<Provider>).load !== "function" &&
-  (["getComponents", "getIncidents", "getHistoricalIncidents"] as const).every(
-    (method) =>
-      typeof (provider as Partial<LegacyProvider>)[method] === "function",
-  );
-
-/**
- * Adapts a pre-0.3 provider (`getComponents`, `getIncidents`,
- * `getHistoricalIncidents`) to `load()`. Other providers are returned as-is.
- */
-export const toProvider = (provider: Provider | LegacyProvider): Provider => {
-  if (!isLegacyProvider(provider)) return provider;
-
-  return {
-    load: async () => {
-      const [components, incidents, historicalIncidents] = await Promise.all([
-        provider.getComponents(),
-        provider.getIncidents(),
-        provider.getHistoricalIncidents(),
-      ]);
-      return { components, incidents: [...incidents, ...historicalIncidents] };
-    },
-    cacheTime: provider.cacheTime,
-  };
-};
 
 /**
  * Calls a provider and wraps its data in a {@link StatusSnapshot}, checking the

@@ -127,27 +127,6 @@ describe("issueStatus plugin", () => {
     await expect(buildAt(root)).rejects.toThrow(/has no `load\(\)` function/);
   });
 
-  test("still accepts the deprecated three-function provider shape", async () => {
-    const root = copyFixture();
-    editConfig(root, (source) =>
-      withRender("static")(source).replace(
-        /provider: \{[\s\S]*\n  \},\n/,
-        `provider: {
-    getComponents: () => [{ id: "1", name: "Legacy API", status: "operational" }],
-    getIncidents: () => [{ id: "2", title: "Now", description: "", active: true, scheduled: false, createdAt: "2024-01-01T00:00:00Z" }],
-    getHistoricalIncidents: () => [{ id: "3", title: "Before", description: "", active: false, scheduled: false, createdAt: "2023-01-01T00:00:00Z" }],
-  },
-`,
-      ),
-    );
-    await buildAt(root);
-
-    expect(statusJson(root)).toMatchObject({
-      components: [{ name: "Legacy API" }],
-      incidents: [{ id: "2" }, { id: "3" }],
-    });
-  }, 30_000);
-
   describe("render modes", () => {
     test("hybrid inlines the snapshot, keeps the provider and writes status.json", async () => {
       const root = copyFixture();

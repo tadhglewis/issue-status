@@ -1,19 +1,7 @@
 import config from "virtual:issue-status/config";
-import { toProvider } from "./api/snapshot";
-import type {
-  LegacyProvider,
-  ResolvedIssueStatusConfig,
-  StatusSnapshot,
-} from "./api/types";
+import type { ResolvedIssueStatusConfig, StatusSnapshot } from "./api/types";
 
-const resolved = config as Omit<ResolvedIssueStatusConfig, "provider"> & {
-  provider?: ResolvedIssueStatusConfig["provider"] | LegacyProvider;
-};
-
-export default {
-  ...resolved,
-  provider: resolved.provider && toProvider(resolved.provider),
-} as ResolvedIssueStatusConfig;
+export default config as ResolvedIssueStatusConfig;
 
 /**
  * The data fetched at build time, in `static` and `hybrid` modes. It lives in the

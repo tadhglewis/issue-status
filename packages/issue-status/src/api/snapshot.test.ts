@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { loadSnapshot, resolveRenderMode, toProvider } from "./snapshot";
+import { loadSnapshot, resolveRenderMode } from "./snapshot";
 import type { Provider, StatusData } from "./types";
 
 const data = {
@@ -65,36 +65,5 @@ describe("resolveRenderMode", () => {
     expect(() => resolveRenderMode(provider(["node"]), "hybrid")).toThrow(
       'Use render: "static"',
     );
-  });
-});
-
-describe("toProvider", () => {
-  test("adapts the deprecated three-function shape", async () => {
-    const provider = toProvider({
-      getComponents: () => data.components,
-      getIncidents: async () => [
-        {
-          id: "1",
-          title: "Now",
-          description: "",
-          active: true,
-          scheduled: false,
-          createdAt: "2024-01-01T00:00:00Z",
-        },
-      ],
-      getHistoricalIncidents: () => [],
-      cacheTime: 5,
-    });
-
-    expect(provider.cacheTime).toBe(5);
-    expect(await provider.load({ runtime: "browser", env: {} })).toMatchObject({
-      components: data.components,
-      incidents: [{ id: "1" }],
-    });
-  });
-
-  test("returns load() providers unchanged", () => {
-    const provider: Provider = { load: () => data };
-    expect(toProvider(provider)).toBe(provider);
   });
 });
