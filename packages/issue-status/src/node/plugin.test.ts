@@ -45,8 +45,14 @@ const builtJs = (root: string) => {
     .join("\n");
 };
 
-/** Matches the snapshot's generatedAt, which only exists in the bundle when inlined. */
-const INLINED_SNAPSHOT = /\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z/;
+/** The snapshot inlined into dist/index.html, if any. */
+const inlinedSnapshot = (root: string) => {
+  const html = fs.readFileSync(path.join(root, "dist/index.html"), "utf8");
+  const json = html.match(
+    /<script type="application\/json" id="issue-status-snapshot">(.*?)<\/script>/,
+  )?.[1];
+  return json ? JSON.parse(json) : undefined;
+};
 
 const statusJson = (root: string) => {
   const file = path.join(root, "dist/status.json");
@@ -121,15 +127,35 @@ describe("issueStatus plugin", () => {
     await expect(buildAt(root)).rejects.toThrow(/has no `load\(\)` function/);
   });
 
+  test("still accepts the deprecated three-function provider shape", async () => {
+    const root = copyFixture();
+    editConfig(root, (source) =>
+      withRender("static")(source).replace(
+        /provider: \{[\s\S]*\n  \},\n/,
+        `provider: {
+    getComponents: () => [{ id: "1", name: "Legacy API", status: "operational" }],
+    getIncidents: () => [{ id: "2", title: "Now", description: "", active: true, scheduled: false, createdAt: "2024-01-01T00:00:00Z" }],
+    getHistoricalIncidents: () => [{ id: "3", title: "Before", description: "", active: false, scheduled: false, createdAt: "2023-01-01T00:00:00Z" }],
+  },
+`,
+      ),
+    );
+    await buildAt(root);
+
+    expect(statusJson(root)).toMatchObject({
+      components: [{ name: "Legacy API" }],
+      incidents: [{ id: "2" }, { id: "3" }],
+    });
+  }, 30_000);
+
   describe("render modes", () => {
     test("hybrid inlines the snapshot, keeps the provider and writes status.json", async () => {
       const root = copyFixture();
       editConfig(root, withRender("hybrid"));
       await buildAt(root);
 
-      const js = builtJs(root);
-      expect(js).toMatch(INLINED_SNAPSHOT);
-      expect(js).toContain("server-only-provider-code");
+      expect(builtJs(root)).toContain("server-only-provider-code");
+      expect(inlinedSnapshot(root)).toEqual(statusJson(root));
       expect(statusJson(root)).toMatchObject({
         schemaVersion: 1,
         generatedAt: expect.any(String),
@@ -145,9 +171,8 @@ describe("issueStatus plugin", () => {
       );
       await buildAt(root);
 
-      const js = builtJs(root);
-      expect(js).not.toMatch(INLINED_SNAPSHOT);
-      expect(js).toContain("server-only-provider-code");
+      expect(builtJs(root)).toContain("server-only-provider-code");
+      expect(inlinedSnapshot(root)).toBeUndefined();
       expect(statusJson(root)).toBeUndefined();
     }, 30_000);
 
@@ -156,10 +181,10 @@ describe("issueStatus plugin", () => {
       editConfig(root, withRender("static"));
       await buildAt(root);
 
-      const js = builtJs(root);
-      expect(js).toMatch(INLINED_SNAPSHOT);
-      expect(js).toContain("Fixture API");
-      expect(js).not.toContain("server-only-provider-code");
+      expect(builtJs(root)).not.toContain("server-only-provider-code");
+      expect(inlinedSnapshot(root)?.components).toEqual([
+        { id: "1", name: "Fixture API", status: "operational" },
+      ]);
       expect(statusJson(root)?.components).toHaveLength(1);
     }, 30_000);
 
@@ -178,8 +203,25 @@ describe("issueStatus plugin", () => {
       const root = copyFixture();
       await buildAt(root);
 
-      expect(builtJs(root)).not.toMatch(INLINED_SNAPSHOT);
+      expect(inlinedSnapshot(root)).toBeUndefined();
       expect(statusJson(root)).toBeUndefined();
+    }, 30_000);
+
+    test("escapes the inlined snapshot so incident text can't close the script", async () => {
+      const root = copyFixture();
+      editConfig(root, (source) =>
+        withRender("static")(source).replace(
+          `name: "Fixture API"`,
+          `name: "</script><script>alert(1)</script>"`,
+        ),
+      );
+      await buildAt(root);
+
+      const html = fs.readFileSync(path.join(root, "dist/index.html"), "utf8");
+      expect(html).not.toContain("<script>alert(1)");
+      expect(inlinedSnapshot(root)?.components[0].name).toBe(
+        "</script><script>alert(1)</script>",
+      );
     }, 30_000);
 
     test("statusJson: false skips status.json", async () => {

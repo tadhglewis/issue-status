@@ -79,7 +79,7 @@ The build fails with a clear error if `logo` or `favicon` points to a missing fi
 | `hybrid`           | At build time and in the browser | Pages rebuilt when incidents change. Build-time data younger than the provider's cache time shows instantly. Older data is never shown as current: the page fetches live data, and falls back to the build-time data, marked with its time, only if that fetch fails. If the build-time fetch fails, the page behaves like `client`. |
 | `static`           | At build time only               | Pages rebuilt when incidents change that should keep working when the provider's API is down or rate limited. The provider never reaches the browser, so it can read secrets from environment variables. The page shows when its data was fetched. A failed fetch fails the build.                                                   |
 
-In `static` and `hybrid` modes the build also writes the data to `dist/status.json` (a [`StatusSnapshot`](./packages/issue-status/src/api/types.ts)), for other tools to read. Set `statusJson: false` to skip it.
+In `static` and `hybrid` modes the data is embedded in `index.html` and also written to `dist/status.json` (a [`StatusSnapshot`](./packages/issue-status/src/api/types.ts)), for other tools to read. Set `statusJson: false` to skip it.
 
 The `github` and `gitlab` providers read `GITHUB_TOKEN` or `GITLAB_TOKEN` from the environment at build time, which raises rate limits and allows private repositories. Tokens are never sent from the browser, so a private repository needs `render: "static"`.
 
@@ -255,7 +255,7 @@ export default defineConfig({
 
 ### Custom providers
 
-A provider has one `load()` function that returns `{ components, incidents }`. Use `defineProvider` to create one. Stick to `fetch` and plain objects (no React, DOM or Node-only APIs) so a provider works at build time and in the browser.
+A provider has one `load()` function that returns `{ components, incidents }`. (Providers written for 0.2 with `getComponents`, `getIncidents` and `getHistoricalIncidents` still work, with a deprecation warning.) Use `defineProvider` to create one. Stick to `fetch` and plain objects (no React, DOM or Node-only APIs) so a provider works at build time and in the browser.
 
 ```typescript
 import { defineConfig, defineProvider } from "issue-status";

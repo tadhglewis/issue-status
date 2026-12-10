@@ -11,9 +11,15 @@ import {
   type PluginOption,
   type ResolvedConfig,
 } from "vite";
-import { loadSnapshot, resolveRenderMode } from "../api/snapshot";
+import {
+  isLegacyProvider,
+  loadSnapshot,
+  resolveRenderMode,
+  toProvider,
+} from "../api/snapshot";
 import type {
   IssueStatusConfig,
+  Provider,
   RenderMode,
   StatusSnapshot,
 } from "../api/types";
@@ -57,8 +63,8 @@ const MIME_TYPES: Record<string, string> = {
 
 export const VIRTUAL_CONFIG_ID = "virtual:issue-status/config";
 const RESOLVED_VIRTUAL_CONFIG_ID = "\0" + VIRTUAL_CONFIG_ID;
-export const VIRTUAL_SNAPSHOT_ID = "virtual:issue-status/snapshot";
-const RESOLVED_VIRTUAL_SNAPSHOT_ID = "\0" + VIRTUAL_SNAPSHOT_ID;
+/** Id of the `<script type="application/json">` holding the build-time snapshot. */
+export const SNAPSHOT_ELEMENT_ID = "issue-status-snapshot";
 const ENTRY_ID = "/@issue-status/main.tsx";
 
 /** This package's root, whether running from dist/ or src/node/. */
@@ -107,6 +113,10 @@ type Asset = {
 type Loaded = {
   configFile: string;
   config: IssueStatusConfig;
+  /** The config's provider, adapted to `load()` if it uses the old shape. */
+  provider: Provider;
+  /** Whether the config uses the deprecated three-function provider shape. */
+  legacyProvider: boolean;
   render: RenderMode;
   dependencies: string[];
   logo?: Asset;
@@ -198,16 +208,23 @@ const loadIssueStatusConfig = async (
       `[issue-status] \`provider\` is required in ${configFile}.`,
     );
   }
-  if (typeof config.provider.load !== "function") {
+  const legacyProvider = isLegacyProvider(config.provider);
+  if (
+    !legacyProvider &&
+    typeof (config.provider as Partial<Provider>).load !== "function"
+  ) {
     throw new Error(
-      `[issue-status] The provider in ${configFile} has no \`load()\` function. Providers now return all their data from one \`load()\` call: see "Custom providers" in the README.`,
+      `[issue-status] The provider in ${configFile} has no \`load()\` function. Providers return all their data from one \`load()\` call: see "Custom providers" in the README.`,
     );
   }
+  const provider = toProvider(config.provider);
 
   return {
     configFile,
     config,
-    render: resolveRenderMode(config.provider, config.render),
+    provider,
+    legacyProvider,
+    render: resolveRenderMode(provider, config.render),
     dependencies: dependencies.map((dep) => path.resolve(root, dep)),
     logo: resolveAsset("logo", config.logo, configFile, publicDir),
     favicon: resolveAsset("favicon", config.favicon, configFile, publicDir),
@@ -226,7 +243,7 @@ const corePlugin = (options: IssueStatusPluginOptions): Plugin => {
 
   /** Fetches the build-time snapshot, or undefined if this page doesn't get one. */
   const fetchSnapshot = async (): Promise<StatusSnapshot | undefined> => {
-    const { render, config } = loaded;
+    const { render, provider } = loaded;
 
     // Hybrid pages fetch in the browser anyway, so dev skips the extra request.
     if (
@@ -237,7 +254,7 @@ const corePlugin = (options: IssueStatusPluginOptions): Plugin => {
     }
 
     try {
-      return await loadSnapshot(config.provider, {
+      return await loadSnapshot(provider, {
         runtime: "node",
         env: process.env,
       });
@@ -295,22 +312,22 @@ const corePlugin = (options: IssueStatusPluginOptions): Plugin => {
         config.publicDir || false,
         options,
       );
+
+      if (loaded.legacyProvider) {
+        config.logger.warn(
+          `[issue-status] The provider in ${path.basename(loaded.configFile)} uses getComponents/getIncidents/getHistoricalIncidents, which is deprecated. Return { components, incidents } from a single load() instead: see "Custom providers" in the README.`,
+        );
+      }
     },
 
     resolveId(id) {
       if (id === VIRTUAL_CONFIG_ID) return RESOLVED_VIRTUAL_CONFIG_ID;
-      if (id === VIRTUAL_SNAPSHOT_ID) return RESOLVED_VIRTUAL_SNAPSHOT_ID;
       if (id === ENTRY_ID) return appEntry;
       // Vite's default build input is <root>/index.html, which we provide virtually.
       if (id === path.join(resolved.root, "index.html")) return id;
     },
 
-    async load(id) {
-      if (id === RESOLVED_VIRTUAL_SNAPSHOT_ID) {
-        snapshot = await fetchSnapshot();
-        return `export default ${snapshot ? JSON.stringify(snapshot) : "undefined"};`;
-      }
-
+    load(id) {
       if (id === RESOLVED_VIRTUAL_CONFIG_ID) {
         const { configFile, config, render, logo } = loaded;
         const meta = JSON.stringify({
@@ -365,11 +382,25 @@ const corePlugin = (options: IssueStatusPluginOptions): Plugin => {
     transformIndexHtml: {
       // "pre" so Vite's HTML asset handling processes (and hashes) the favicon link.
       order: "pre",
-      handler() {
+      async handler() {
         const { config, favicon } = loaded;
         const tags: HtmlTagDescriptor[] = [
           { tag: "title", children: escapeHtml(config.name), injectTo: "head" },
         ];
+
+        // The snapshot goes in the HTML rather than the JS bundle, so a page's data
+        // can be replaced (e.g. by a hosting service) without rebuilding its code.
+        // Runs per request in dev, so static pages refetch on every reload.
+        snapshot = await fetchSnapshot();
+        if (snapshot) {
+          tags.push({
+            tag: "script",
+            attrs: { type: "application/json", id: SNAPSHOT_ELEMENT_ID },
+            // Escaping "<" keeps "</script>" in incident text from ending the element.
+            children: JSON.stringify(snapshot).replace(/</g, "\\u003c"),
+            injectTo: "head",
+          });
+        }
 
         if (config.description) {
           tags.push({
@@ -425,15 +456,6 @@ const corePlugin = (options: IssueStatusPluginOptions): Plugin => {
         const url = req.url?.split("?")[0];
         if (req.method !== "GET" || (url !== "/" && url !== "/index.html")) {
           return next();
-        }
-
-        // Static pages get their data at "build" time: refetch it on every page load.
-        if (loaded.render === "static") {
-          const { moduleGraph } = server.environments.client;
-          const module = moduleGraph.getModuleById(
-            RESOLVED_VIRTUAL_SNAPSHOT_ID,
-          );
-          if (module) moduleGraph.invalidateModule(module);
         }
 
         try {
