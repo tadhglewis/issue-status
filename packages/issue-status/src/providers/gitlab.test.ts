@@ -120,4 +120,14 @@ describe("gitlab", () => {
       "2024-05-18T00:00:00.000Z",
     );
   });
+
+  test("encodes project paths", async () => {
+    const fetchMock = mockFetch(() => []);
+
+    await gitlab({ projectId: "group/sub/project" }).getComponents();
+
+    expect(requestedUrls(fetchMock)[0].pathname).toBe(
+      "/api/v4/projects/group%2Fsub%2Fproject/issues",
+    );
+  });
 });

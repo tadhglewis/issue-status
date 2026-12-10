@@ -159,4 +159,62 @@ describe("github", () => {
   test("caches for 10 minutes", () => {
     expect(provider().cacheTime).toBe(10 * 60 * 1000);
   });
+
+  test("skips pull requests returned by the issues API", async () => {
+    mockFetch((url) =>
+      url.searchParams.get("state") === "open"
+        ? [
+            ...openIncidents,
+            { ...openIncidents[0], id: 99, pull_request: { url: "x" } },
+          ]
+        : undefined,
+    );
+
+    const incidents = await provider().getIncidents();
+    expect(incidents.map((incident) => incident.id)).toEqual(["12", "13"]);
+  });
+
+  test("follows Link pagination", async () => {
+    const fetchMock = mockFetch((url) => {
+      if (url.searchParams.get("page") === "2") return [componentIssues[2]];
+      return new Response(JSON.stringify([componentIssues[3]]), {
+        headers: {
+          link: `<${url.href}&page=2>; rel="next", <${url.href}&page=2>; rel="last"`,
+        },
+      });
+    });
+
+    const components = await provider().getComponents();
+    expect(components.map((component) => component.name)).toEqual([
+      "Payment Processor",
+      "Website",
+    ]);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(requestedUrls(fetchMock)[0].searchParams.get("per_page")).toBe("100");
+  });
+
+  test("uses a custom history window", async () => {
+    const fetchMock = mockFetch(route);
+
+    await github({
+      owner: "tadhglewis",
+      repo: "issue-status",
+      historyDays: 30,
+    }).getHistoricalIncidents();
+
+    expect(requestedUrls(fetchMock)[0].searchParams.get("since")).toBe(
+      "2024-05-02T00:00:00.000Z",
+    );
+  });
+
+  test("throws on API errors", async () => {
+    mockFetch(
+      () =>
+        new Response("rate limited", { status: 403, statusText: "Forbidden" }),
+    );
+
+    await expect(provider().getComponents()).rejects.toThrow(
+      "Request to https://api.github.com failed: 403 Forbidden",
+    );
+  });
 });

@@ -1,14 +1,24 @@
-import rehypeStringify from "rehype-stringify";
-import remarkGfm from "remark-gfm";
-import remarkParse from "remark-parse";
-import remarkRehype from "remark-rehype";
-
 import ReactMarkdown from "react-markdown";
-import type { IncidentType } from "../api/types";
-import { useTranslation } from "react-i18next";
-
-import dayjs from "dayjs";
 import rehypeRaw from "rehype-raw";
+import rehypeSanitize from "rehype-sanitize";
+import remarkGfm from "remark-gfm";
+import { useTranslation } from "react-i18next";
+import type { IncidentType } from "../api/types";
+
+const formatDate = (date: string, locale?: string) => {
+  const options: Intl.DateTimeFormatOptions = {
+    month: "long",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  };
+  try {
+    return new Intl.DateTimeFormat(locale, options).format(new Date(date));
+  } catch {
+    // Unknown locale tag: fall back to the browser default.
+    return new Intl.DateTimeFormat(undefined, options).format(new Date(date));
+  }
+};
 
 export const Incident = ({
   title,
@@ -17,7 +27,7 @@ export const Incident = ({
   createdAt,
   scheduled,
 }: IncidentType) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   return (
     <div
       className={`
@@ -36,7 +46,7 @@ export const Incident = ({
     >
       <div className="flex justify-between items-center mb-1">
         <div className="text-sm text-gray-600 dark:text-gray-400 font-bold">
-          {dayjs(createdAt).format("MMMM D, h:mm A")}
+          {formatDate(createdAt, i18n.language)}
         </div>
 
         {scheduled ? (
@@ -66,13 +76,10 @@ export const Incident = ({
       </div>
       <div className="text-gray-700 dark:text-gray-300 prose dark:prose-invert">
         <ReactMarkdown
-          remarkPlugins={[
-            remarkParse,
-            remarkGfm,
-            remarkRehype,
-            rehypeRaw,
-            rehypeStringify,
-          ]}
+          remarkPlugins={[remarkGfm]}
+          // Allow inline HTML in incident descriptions, then strip anything unsafe
+          // (scripts, event handlers): descriptions come from issue trackers anyone may edit.
+          rehypePlugins={[rehypeRaw, rehypeSanitize]}
         >
           {description}
         </ReactMarkdown>

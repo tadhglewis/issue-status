@@ -1,14 +1,15 @@
-import type { ComponentType, IncidentType, Provider } from "../api/types";
+import type { ComponentType, IncidentType } from "../api/types";
+import { defineProvider } from "./define";
 
-/**
- * Static provider factory function. If no data is provided, returns default mock data.
- */
-export const staticProvider = (data: {
-  components: ComponentType[];
-  incidents: IncidentType[];
-  historicalIncidents: IncidentType[];
-}): Provider => ({
-  getComponents: () => data.components,
-  getIncidents: () => data.incidents,
-  getHistoricalIncidents: () => data.historicalIncidents,
-});
+/** Provider that serves fixed data, useful for testing, development and demos. */
+export const staticProvider = defineProvider(
+  (data: {
+    components: ComponentType[];
+    incidents: IncidentType[];
+    historicalIncidents: IncidentType[];
+  }) => ({
+    getComponents: () => data.components,
+    getIncidents: () => data.incidents,
+    getHistoricalIncidents: () => data.historicalIncidents,
+  }),
+);

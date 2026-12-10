@@ -3,8 +3,8 @@ import { vi } from "vitest";
 export type Route = (url: URL) => unknown | undefined;
 
 /**
- * Stubs global fetch with a router. Each route returns a JSON body for a URL,
- * or undefined to fall through. Unmatched requests fail the test loudly.
+ * Stubs global fetch with a router. Each route returns a JSON body (or a full
+ * Response) for a URL, or undefined to fall through. Unmatched requests fail the test loudly.
  */
 export const mockFetch = (route: Route) => {
   const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
@@ -19,6 +19,9 @@ export const mockFetch = (route: Route) => {
 
     if (body === undefined) {
       throw new Error(`Unexpected request: ${url.href}`);
+    }
+    if (body instanceof Response) {
+      return body;
     }
 
     return new Response(JSON.stringify(body), {

@@ -1,135 +1,96 @@
-import dayjs from "dayjs";
-import type { ComponentType, Provider } from "../api/types";
-import { Octokit } from "@octokit/rest";
-import type { RestEndpointMethodTypes } from "@octokit/rest";
+import type { IncidentType } from "../api/types";
+import { defineProvider } from "./define";
+import {
+  DEFAULT_HISTORY_DAYS,
+  buildComponentHierarchy,
+  daysAgo,
+  fetchAllPages,
+} from "./shared";
 
-type GitHubIssue =
-  RestEndpointMethodTypes["issues"]["listForRepo"]["response"]["data"][0];
-
-const extractStatusFromLabels = (
-  labels: GitHubIssue["labels"]
-): ComponentType["status"] => {
-  const statusMap = new Map<string, ComponentType["status"]>([
-    ["operational", "operational"],
-    ["degraded performance", "degradedPerformance"],
-    ["partial outage", "partialOutage"],
-    ["major outage", "majorOutage"],
-    ["unknown", "unknown"],
-  ]);
-
-  return labels.reduce<ComponentType["status"]>((acc, current) => {
-    if (acc !== "unknown") {
-      return acc;
-    }
-
-    const label = typeof current === "string" ? current : current.name;
-    acc = label ? statusMap.get(label) ?? "unknown" : "unknown";
-
-    return acc;
-  }, "unknown");
+type GitHubIssue = {
+  id: number;
+  title: string;
+  body?: string | null;
+  labels: (string | { name?: string | null })[];
+  created_at: string;
+  closed_at: string | null;
+  /** Present when the "issue" is a pull request. */
+  pull_request?: unknown;
 };
 
-const buildComponentHierarchy = (issues: GitHubIssue[]): ComponentType[] => {
-  // parents need to be pushed in the reduce before the child
-  const sortedIssues = [...issues].sort((a, b) =>
-    a.title.localeCompare(b.title)
-  );
-
-  return sortedIssues.reduce<ComponentType[]>(
-    (components, { title, id, labels }) => {
-      const status = extractStatusFromLabels(labels);
-      const separator = " > ";
-
-      if (!title.includes(separator)) {
-        components.push({
-          id: id.toString(),
-          name: title,
-          status,
-        });
-        return components;
-      }
-
-      const [parentName, childName] = title.split(separator);
-      const parent = components.find((c) => c.name === parentName.trim());
-
-      if (parent) {
-        parent.children = parent.children || [];
-
-        parent.children.push({
-          id: id.toString(),
-          name: childName.trim(),
-          status,
-        });
-      }
-
-      return components;
-    },
-    []
-  );
-};
+const labelNames = (issue: GitHubIssue) =>
+  issue.labels
+    .map((label) => (typeof label === "string" ? label : label.name))
+    .filter((name): name is string => Boolean(name));
 
 /**
  * GitHub provider which uses GitHub Issues with specific labels as the data source.
  *
- * The provider respects GitLab's API rate limits and therefore responses are cached in the browser for 10 minutes.
- * With 3 requests per page load, 10min caching = 18 requests/hour (30% of limit)
+ * Responses are cached in the browser for 10 minutes to stay within GitHub's
+ * unauthenticated rate limit of 60 requests per hour: with 3 requests per page
+ * load that is at most 18 requests an hour.
  *
- * `The primary rate limit for unauthenticated requests is 60 requests per hour`
- *
- * https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api?apiVersion=2022-11-28
+ * https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api
  */
-export const github = ({
-  owner,
-  repo,
-}: {
-  owner: string;
-  repo: string;
-}): Provider => {
-  const octokit = new Octokit();
-
-  const getIncidents = async (state: "open" | "closed") => {
-    const { data } = await octokit.rest.issues.listForRepo({
-      owner,
-      repo,
-      labels: "issue status,incident",
-      state,
-      since:
-        state === "open"
-          ? undefined
-          : dayjs().subtract(14, "days").toISOString(),
-    });
-
-    return data.map(({ id, title, body, created_at, closed_at, labels }) => {
-      const isScheduled = Boolean(
-        labels.find(
-          (label) =>
-            (typeof label === "string" ? label : label.name) === "maintenance"
-        )
+export const github = defineProvider(
+  ({
+    owner,
+    repo,
+    historyDays = DEFAULT_HISTORY_DAYS,
+  }: {
+    owner: string;
+    repo: string;
+    /** How many days of closed incidents to show. Defaults to 14. */
+    historyDays?: number;
+  }) => {
+    const getIssues = async (params: Record<string, string>) => {
+      const url = new URL(
+        `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/issues`,
       );
+      for (const [key, value] of Object.entries({ per_page: "100", ...params })) {
+        url.searchParams.set(key, value);
+      }
 
-      return {
-        id: id.toString(),
-        title: title,
-        description: body ?? "",
-        createdAt: created_at,
-        scheduled: isScheduled,
-        active: !closed_at,
-      };
-    });
-  };
-
-  return {
-    getComponents: async () => {
-      const { data } = await octokit.rest.issues.listForRepo({
-        owner,
-        repo,
-        labels: "issue status,component",
+      const issues = await fetchAllPages<GitHubIssue>(url.href, {
+        headers: {
+          Accept: "application/vnd.github+json",
+          "X-GitHub-Api-Version": "2022-11-28",
+        },
       });
 
-      return buildComponentHierarchy(data);
-    },
-    getIncidents: async () => await getIncidents("open"),
-    getHistoricalIncidents: async () => await getIncidents("closed"),
-    cacheTime: 10 * 60 * 1000,
-  };
-};
+      // The issues API also returns pull requests.
+      return issues.filter((issue) => !issue.pull_request);
+    };
+
+    const getIncidents = async (
+      state: "open" | "closed",
+    ): Promise<IncidentType[]> => {
+      const issues = await getIssues({
+        labels: "issue status,incident",
+        state,
+        ...(state === "closed" && { since: daysAgo(historyDays) }),
+      });
+
+      return issues.map((issue) => ({
+        id: String(issue.id),
+        title: issue.title,
+        description: issue.body ?? "",
+        createdAt: issue.created_at,
+        scheduled: labelNames(issue).includes("maintenance"),
+        active: !issue.closed_at,
+      }));
+    };
+
+    return {
+      getComponents: async () =>
+        buildComponentHierarchy(
+          (await getIssues({ labels: "issue status,component" })).map(
+            (issue) => ({ ...issue, labels: labelNames(issue) }),
+          ),
+        ),
+      getIncidents: () => getIncidents("open"),
+      getHistoricalIncidents: () => getIncidents("closed"),
+      cacheTime: 10 * 60 * 1000,
+    };
+  },
+);

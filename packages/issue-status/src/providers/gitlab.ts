@@ -1,123 +1,82 @@
-import dayjs from "dayjs";
-import type { ComponentType, Provider } from "../api/types";
-import { Gitlab, type IssueSchemaWithBasicLabels } from "@gitbeaker/rest";
+import type { IncidentType } from "../api/types";
+import { defineProvider } from "./define";
+import {
+  DEFAULT_HISTORY_DAYS,
+  buildComponentHierarchy,
+  daysAgo,
+  fetchAllPages,
+} from "./shared";
 
-const extractStatusFromLabels = (labels: string[]): ComponentType["status"] => {
-  const statusMap = new Map<string, ComponentType["status"]>([
-    ["operational", "operational"],
-    ["degraded performance", "degradedPerformance"],
-    ["partial outage", "partialOutage"],
-    ["major outage", "majorOutage"],
-    ["unknown", "unknown"],
-  ]);
-
-  return labels.reduce<ComponentType["status"]>((acc, current) => {
-    if (acc !== "unknown") {
-      return acc;
-    }
-
-    acc = statusMap.get(current) ?? "unknown";
-    return acc;
-  }, "unknown");
-};
-
-const buildComponentHierarchy = (
-  issues: IssueSchemaWithBasicLabels[]
-): ComponentType[] => {
-  // parents need to be pushed in the reduce before the child
-  const sortedIssues = [...issues].sort((a, b) =>
-    a.title.localeCompare(b.title)
-  );
-
-  return sortedIssues.reduce<ComponentType[]>(
-    (components, { title, id, labels }) => {
-      const status = extractStatusFromLabels(labels);
-      const separator = " > ";
-
-      if (!title.includes(separator)) {
-        components.push({
-          id: id.toString(),
-          name: title,
-          status,
-        });
-        return components;
-      }
-
-      const [parentName, childName] = title.split(separator);
-      const parent = components.find((c) => c.name === parentName.trim());
-
-      if (parent) {
-        parent.children = parent.children || [];
-
-        parent.children.push({
-          id: id.toString(),
-          name: childName.trim(),
-          status,
-        });
-      }
-
-      return components;
-    },
-    []
-  );
+type GitLabIssue = {
+  id: number;
+  title: string;
+  description: string | null;
+  labels: string[];
+  created_at: string;
+  closed_at: string | null;
 };
 
 /**
  * GitLab provider which uses GitLab Issues with specific labels as the data source.
  *
- * The provider respects GitLab's API rate limits and therefore responses are cached in the browser for 30 seconds.
- * With 3 requests per page load, 30s caching = 6 requests/minute (1.2% of limit)
+ * Responses are cached in the browser for 30 seconds: with 3 requests per page
+ * load that is 6 requests a minute, about 1% of GitLab.com's unauthenticated
+ * limit of 500 requests a minute per IP.
  *
- * `Unauthenticated traffic from an IP address | 500 requests each minute`
- *
- * https://docs.gitlab.com/ee/user/gitlab_com/index.html#gitlabcom-specific-rate-limits
+ * https://docs.gitlab.com/user/gitlab_com/#rate-limits-on-gitlabcom
  */
-export const gitlab = ({
-  projectId,
-  host,
-}: {
-  projectId: string;
-  host?: string;
-}): Provider => {
-  const gitlab = new Gitlab({
-    host: host ?? "https://gitlab.com",
-  });
+export const gitlab = defineProvider(
+  ({
+    projectId,
+    host = "https://gitlab.com",
+    historyDays = DEFAULT_HISTORY_DAYS,
+  }: {
+    /** Numeric project ID or full path, e.g. `"group/project"`. */
+    projectId: string;
+    /** Defaults to `https://gitlab.com`. */
+    host?: string;
+    /** How many days of closed incidents to show. Defaults to 14. */
+    historyDays?: number;
+  }) => {
+    const getIssues = (params: Record<string, string>) => {
+      const url = new URL(
+        `/api/v4/projects/${encodeURIComponent(projectId)}/issues`,
+        host,
+      );
+      for (const [key, value] of Object.entries({ per_page: "100", ...params })) {
+        url.searchParams.set(key, value);
+      }
 
-  const getIncidents = async (state: "opened" | "closed") => {
-    const data = await gitlab.Issues.all({
-      projectId,
-      labels: "issue status,incident",
-      state,
-      ...(state === "closed" && {
-        updatedAfter: dayjs().subtract(14, "days").toISOString(),
-      }),
-    });
+      return fetchAllPages<GitLabIssue>(url.href);
+    };
 
-    return data.map((issue) => {
-      const isScheduled = (issue.labels as unknown as string[]).includes("maintenance");
-
-      return {
-        id: issue.id.toString(),
-        title: issue.title,
-        description: issue.description,
-        createdAt: issue.created_at,
-        scheduled: isScheduled,
-        active: !issue.closed_at,
-      };
-    });
-  };
-
-  return {
-    getComponents: async () => {
-      const data = await gitlab.Issues.all({
-        labels: "issue status,component",
-        projectId: projectId,
+    const getIncidents = async (
+      state: "opened" | "closed",
+    ): Promise<IncidentType[]> => {
+      const issues = await getIssues({
+        labels: "issue status,incident",
+        state,
+        ...(state === "closed" && { updated_after: daysAgo(historyDays) }),
       });
 
-      return buildComponentHierarchy(data);
-    },
-    getIncidents: async () => await getIncidents("opened"),
-    getHistoricalIncidents: async () => await getIncidents("closed"),
-    cacheTime: 30 * 1000,
-  };
-};
+      return issues.map((issue) => ({
+        id: String(issue.id),
+        title: issue.title,
+        description: issue.description ?? "",
+        createdAt: issue.created_at,
+        scheduled: issue.labels.includes("maintenance"),
+        active: !issue.closed_at,
+      }));
+    };
+
+    return {
+      getComponents: async () =>
+        buildComponentHierarchy(
+          await getIssues({ labels: "issue status,component" }),
+        ),
+      getIncidents: () => getIncidents("opened"),
+      getHistoricalIncidents: () => getIncidents("closed"),
+      cacheTime: 30 * 1000,
+    };
+  },
+);

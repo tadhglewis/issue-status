@@ -2,11 +2,6 @@ import resourcesToBackend from "i18next-resources-to-backend";
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
 import LanguageDetector from "i18next-browser-languagedetector";
-import dayjs from "dayjs";
-
-import "dayjs/locale/es";
-import "dayjs/locale/fr";
-import "dayjs/locale/de";
 
 // An explicit glob (rather than a variable import) so Vite also bundles the locales
 // when this package is installed in node_modules.
@@ -34,9 +29,5 @@ i18n
       // caches: ["localStorage"],
     },
   });
-
-i18n.on("languageChanged", async (language) => {
-  dayjs.locale(language);
-});
 
 export default i18n;

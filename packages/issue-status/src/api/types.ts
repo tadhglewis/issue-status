@@ -36,10 +36,18 @@ export type Data =
       loading: false;
     };
 
+/**
+ * The data source behind a status page. Create one with `defineProvider`.
+ * Keep implementations to `fetch` and plain data so they can run anywhere.
+ */
 export type Provider = {
+  /** Components and their current status. */
   getComponents: () => Promise<ComponentType[]> | ComponentType[];
+  /** Ongoing incidents and scheduled maintenance. */
   getIncidents: () => Promise<IncidentType[]> | IncidentType[];
+  /** Recently resolved incidents. */
   getHistoricalIncidents: () => Promise<IncidentType[]> | IncidentType[];
+  /** How long (ms) the browser caches responses before refetching. */
   cacheTime?: number;
 };
 

@@ -100,6 +100,8 @@ The data fetching is separated into so called _providers_. This allows you to sw
 - [GitLab](#gitlab-provider) - powered by GitLab Issues
 - [Static](#static-provider)
 
+- [Custom](#custom-providers)
+
 > [!NOTE]  
 > Contributions: reach out if you've created a custom provider which may have value to others :)
 
@@ -115,6 +117,7 @@ export default defineConfig({
   provider: github({
     owner: "your-github-username",
     repo: "your-repo-name",
+    historyDays: 14, // optional, days of closed incidents to show
   }),
 });
 ```
@@ -149,6 +152,7 @@ export default defineConfig({
   provider: gitlab({
     projectId: "your-project-id",
     host: "https://gitlab.com", // optional, defaults to gitlab.com
+    historyDays: 14, // optional, days of closed incidents to show
   }),
 });
 ```
@@ -223,6 +227,28 @@ export default defineConfig({
   }),
 });
 ```
+
+### Custom providers
+
+A provider is a set of functions returning plain data. Use `defineProvider` to create one. Stick to `fetch` and plain objects (no React or browser-only APIs) so a provider works wherever it runs.
+
+```typescript
+import { defineConfig, defineProvider } from "issue-status";
+
+const myProvider = defineProvider(({ url }: { url: string }) => ({
+  getComponents: async () => (await fetch(`${url}/components`)).json(),
+  getIncidents: async () => (await fetch(`${url}/incidents`)).json(),
+  getHistoricalIncidents: async () => (await fetch(`${url}/history`)).json(),
+  cacheTime: 60 * 1000, // optional, ms to cache responses in the browser
+}));
+
+export default defineConfig({
+  name: "My Status Page",
+  provider: myProvider({ url: "https://api.example.com/status" }),
+});
+```
+
+Incident descriptions are rendered as Markdown. Inline HTML is allowed but sanitised, so scripts and event handlers are removed.
 
 ## Templates
 
