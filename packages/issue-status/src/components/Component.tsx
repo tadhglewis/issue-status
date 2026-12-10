@@ -17,11 +17,10 @@ const Box = ({
   <div
     onClick={onClick}
     className={`
-        bg-gray-50 dark:bg-gray-900
+        bg-background
         p-2 px-4
         rounded-xs
         flex justify-between items-center
-        text-gray-800 dark:text-gray-200
         ${clickable ? "cursor-pointer" : "cursor-default"}
         ${className || ""}
       `}

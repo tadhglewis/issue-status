@@ -9,9 +9,7 @@ export const Header = () => (
         className="max-h-30 w-auto"
       />
     ) : (
-      <h1 className="text-gray-800 dark:text-gray-200 text-3xl font-bold">
-        {config.name}
-      </h1>
+      <h1 className="text-3xl font-bold">{config.name}</h1>
     )}
   </div>
 );

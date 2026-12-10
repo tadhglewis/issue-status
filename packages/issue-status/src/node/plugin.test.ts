@@ -102,6 +102,45 @@ describe("issueStatus plugin", () => {
     );
   }, 30_000);
 
+  test("adds the theme's colours and the custom CSS file", async () => {
+    const root = copyFixture();
+    fs.writeFileSync(
+      path.join(root, "assets/theme.css"),
+      "body { font-family: fixture-font; }",
+    );
+    editConfig(root, (source) =>
+      source.replace(
+        "provider: {",
+        `theme: {
+    light: { majorOutage: "#ff0000" },
+    dark: { background: "black" },
+  },
+  css: "./assets/theme.css",
+  provider: {`,
+      ),
+    );
+
+    await buildAt(root);
+
+    const html = fs.readFileSync(path.join(root, "dist/index.html"), "utf8");
+    expect(html).toContain(
+      "<style>:root{--major-outage:red}@media (prefers-color-scheme:dark){:root{--background:black}}</style>",
+    );
+
+    const css = fs
+      .readdirSync(path.join(root, "dist/assets"))
+      .filter((file) => file.endsWith(".css"))
+      .map((file) =>
+        fs.readFileSync(path.join(root, "dist/assets", file), "utf8"),
+      )
+      .join("\n");
+    expect(css).toContain("fixture-font");
+    // After the defaults, so it wins at equal specificity.
+    expect(css.indexOf("fixture-font")).toBeGreaterThan(
+      css.indexOf("--major-outage"),
+    );
+  }, 30_000);
+
   test("fails clearly when the logo doesn't exist", async () => {
     const root = copyFixture();
     fs.rmSync(path.join(root, "assets/logo.svg"));

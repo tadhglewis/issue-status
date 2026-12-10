@@ -94,6 +94,13 @@ export type IssueStatusConfig = {
    * Defaults to `public/logo.{svg,png,...}` if present; otherwise `name` is shown.
    */
   logo?: string;
+  /** Colours for the page. See "Themes" in the README. */
+  theme?: Theme;
+  /**
+   * Path to a CSS file, relative to the config file, loaded after the default styles.
+   * For anything `theme` doesn't cover, such as fonts.
+   */
+  css?: string;
   provider: Provider;
   /**
    * When the provider is called: `client` or `static`. Defaults to `client`,
@@ -110,6 +117,30 @@ export type IssueStatusConfig = {
    * e.g. `{ base: "/status/" }` or `{ plugins: [...] }`. You don't need a vite.config.
    */
   vite?: UserConfig;
+};
+
+/** Colours the page uses. Any CSS colour works. */
+export type ThemeColors = {
+  background?: string;
+  foreground?: string;
+  /** Panels: the component list and incidents. */
+  card?: string;
+  /** Skeletons, borders and closed incidents. */
+  muted?: string;
+  /** Dates and other secondary text. */
+  mutedForeground?: string;
+  operational?: string;
+  degraded?: string;
+  partialOutage?: string;
+  majorOutage?: string;
+  unknown?: string;
+  /** Scheduled maintenance. */
+  maintenance?: string;
+};
+
+export type Theme = {
+  light?: ThemeColors;
+  dark?: ThemeColors;
 };
 
 /** The config as the browser app receives it. */

@@ -19,16 +19,16 @@ export const Incident = ({
       ${
         active
           ? scheduled
-            ? "border-blue-200 dark:border-blue-900"
-            : "border-red-200 dark:border-red-900"
-          : "border-gray-200 dark:border-gray-600"
+            ? "border-maintenance/40"
+            : "border-major-outage/40"
+          : "border-muted"
       }
-      bg-white dark:bg-gray-800 rounded-xs p-4
+      bg-card rounded-xs p-4
       shadow-md
     `}
     >
       <div className="flex justify-between items-center mb-1">
-        <div className="text-sm text-gray-600 dark:text-gray-400 font-bold">
+        <div className="text-sm text-muted-foreground font-bold">
           {formatDate(createdAt, i18n.language)}
         </div>
 
@@ -36,8 +36,8 @@ export const Incident = ({
           <div
             className={`${
               active
-                ? "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200"
-                : "bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-200"
+                ? "bg-maintenance/15 text-maintenance"
+                : "bg-muted text-foreground"
             } px-3 py-1 rounded-full text-xs font-semibold`}
           >
             {t("scheduled")}
@@ -46,20 +46,16 @@ export const Incident = ({
           <div
             className={`${
               active
-                ? "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200"
-                : "bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-200"
+                ? "bg-major-outage/15 text-major-outage"
+                : "bg-muted text-foreground"
             } px-3 py-1 rounded-full text-xs font-semibold`}
           >
             {active ? t("active") : t("closed")}
           </div>
         )}
       </div>
-      <div className="mr-4 font-bold text-gray-800 dark:text-gray-200">
-        {title}
-      </div>
-      <Markdown className="text-gray-700 dark:text-gray-300 prose dark:prose-invert">
-        {description}
-      </Markdown>
+      <div className="mr-4 font-bold">{title}</div>
+      <Markdown className="prose">{description}</Markdown>
     </div>
   );
 };

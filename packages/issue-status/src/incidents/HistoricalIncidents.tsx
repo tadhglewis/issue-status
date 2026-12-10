@@ -11,9 +11,7 @@ export const HistoricalIncidents = () => {
 
   return (
     <div className="flex flex-col justify-between gap-4">
-      <div className="px-4 text-xl text-gray-800 dark:text-gray-200">
-        {t("history")}
-      </div>
+      <div className="px-4 text-xl">{t("history")}</div>
       <div className="flex flex-col justify-between gap-2">
         {loading ? (
           <>

@@ -63,9 +63,38 @@ export default defineConfig({
 | `description` | Meta description.                                                            |
 | `logo`        | Path relative to the config file. Defaults to `public/logo.*` if present.    |
 | `favicon`     | Path relative to the config file. Defaults to `public/favicon.*` if present. |
+| `theme`       | Colours for light and dark mode. See [themes](#themes).                      |
+| `css`         | Path to a CSS file, relative to the config file, loaded after the defaults.  |
 | `render`      | `"client"` (default) or `"static"`. See [rendering](#rendering).             |
 | `statusJson`  | Write `dist/status.json` in `static` mode. Defaults to `true`.               |
 | `provider`    | Where the data comes from. See [providers](#providers).                      |
+
+### Themes
+
+Every colour on the page is a CSS variable. Set any of them with `theme`, separately for light and dark mode:
+
+```typescript
+export default defineConfig({
+  // ...
+  theme: {
+    light: { background: "#fafaf9", operational: "#15803d" },
+    dark: { background: "#0c0a09" },
+  },
+});
+```
+
+| Colour            | Used for                                           |
+| ----------------- | -------------------------------------------------- |
+| `background`      | The page                                           |
+| `foreground`      | Text                                               |
+| `card`            | The component list and incidents                   |
+| `muted`           | Loading placeholders, borders and closed incidents |
+| `mutedForeground` | Dates and other secondary text                     |
+| `maintenance`     | Scheduled maintenance                              |
+
+The status colours are `operational`, `degraded`, `partialOutage`, `majorOutage` and `unknown`. They're also used for text, so pick ones that read on `background`.
+
+For anything else, such as fonts, point `css` at your own stylesheet. It can override the variables too, e.g. `:root { --major-outage: crimson; }`.
 
 ### Rendering
 

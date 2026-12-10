@@ -13,7 +13,7 @@ export const DataNotice = () => {
   }
 
   return (
-    <div className="text-xs text-right text-gray-600 dark:text-gray-400">
+    <div className="text-xs text-right text-muted-foreground">
       {t("updated_at", { time: formatDate(generatedAt, i18n.language) })}
     </div>
   );

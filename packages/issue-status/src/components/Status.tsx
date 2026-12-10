@@ -3,10 +3,15 @@ import type { ComponentType } from "../api/types";
 import { Skeleton } from "./Skeleton";
 import { useTranslation } from "react-i18next";
 
+type Overall = {
+  message: string;
+  status: Exclude<ComponentType["status"], "unknown">;
+};
+
 const calculateOverallStatus = (
   components: ComponentType[],
   t: (key: string) => string,
-): { message: string; color: string } => {
+): Overall => {
   const allComponents = components.flatMap((comp) =>
     comp.children ? [comp, ...comp.children] : [comp],
   );
@@ -22,63 +27,32 @@ const calculateOverallStatus = (
   const totalComponents = allComponents.length;
 
   if (statusCounts.operational === totalComponents) {
-    // overall = operational
-    return {
-      message: t("all_systems_operational"),
-      color: "bg-green-600 dark:bg-green-700",
-    };
+    return { message: t("all_systems_operational"), status: "operational" };
   }
   if (statusCounts.majorOutage === totalComponents) {
-    // overall = major
-    return {
-      message: t("major_service_outage"),
-      color: "bg-red-600 dark:bg-red-700",
-    };
+    return { message: t("major_service_outage"), status: "majorOutage" };
   }
   if (statusCounts.partialOutage === totalComponents) {
-    // overall = partial
-    return {
-      message: t("partial_outage"),
-      color: "bg-red-500 dark:bg-red-600",
-    };
+    return { message: t("partial_outage"), status: "majorOutage" };
   }
   if (statusCounts.majorOutage > 0) {
-    // overall = partial
-    return {
-      message: t("partial_outage"),
-      color: "bg-red-500 dark:bg-red-600",
-    };
+    return { message: t("partial_outage"), status: "majorOutage" };
   }
   if (statusCounts.partialOutage > 0) {
-    // overall = minor
-    return {
-      message: t("minor_service_outage"),
-      color: "bg-yellow-600 dark:bg-yellow-700",
-    };
-  }
-  if (
-    statusCounts.degradedPerformance ===
-    totalComponents - (statusCounts.operational || 0)
-  ) {
-    // overall = degraded
-    return {
-      message: t("degraded"),
-      color: "bg-yellow-500 dark:bg-yellow-600",
-    };
+    return { message: t("minor_service_outage"), status: "partialOutage" };
   }
   if (statusCounts.degradedPerformance > 0) {
-    // overall = degraded
-    return {
-      message: t("degraded"),
-      color: "bg-yellow-500 dark:bg-yellow-600",
-    };
+    return { message: t("degraded"), status: "degradedPerformance" };
   }
 
-  // overall = operational
-  return {
-    message: t("all_systems_operational"),
-    color: "bg-green-600 dark:bg-green-700",
-  };
+  return { message: t("all_systems_operational"), status: "operational" };
+};
+
+const colors: Record<Overall["status"], string> = {
+  operational: "bg-operational",
+  degradedPerformance: "bg-degraded",
+  partialOutage: "bg-partial-outage",
+  majorOutage: "bg-major-outage",
 };
 
 export const Status = () => {
@@ -93,13 +67,13 @@ export const Status = () => {
     );
   }
 
-  const { message, color } = calculateOverallStatus(components, t);
+  const { message, status } = calculateOverallStatus(components, t);
 
   return (
     <div
       className={`
-        ${color}
-        text-white
+        ${colors[status]}
+        text-background
         p-4
         rounded-xs
         mb-8
