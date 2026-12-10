@@ -1,9 +1,7 @@
-import { lazy, Suspense } from "react";
 import { useTranslation } from "react-i18next";
 import type { IncidentType } from "../api/types";
 import { formatDate } from "../formatDate";
-
-const Markdown = lazy(() => import("./Markdown"));
+import { Markdown } from "./Markdown";
 
 export const Incident = ({
   title,
@@ -59,11 +57,9 @@ export const Incident = ({
       <div className="mr-4 font-bold text-gray-800 dark:text-gray-200">
         {title}
       </div>
-      <div className="text-gray-700 dark:text-gray-300 prose dark:prose-invert">
-        <Suspense fallback={null}>
-          <Markdown>{description}</Markdown>
-        </Suspense>
-      </div>
+      <Markdown className="text-gray-700 dark:text-gray-300 prose dark:prose-invert">
+        {description}
+      </Markdown>
     </div>
   );
 };
