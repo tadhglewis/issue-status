@@ -69,8 +69,10 @@ export default defineConfig({
 
 ### Rendering
 
-- `client` (default) - the page fetches data from the provider in the browser.
-- `static` - the provider runs once at build time and the data is baked into the page. Rebuild to update it.
+| Mode               | Provider runs       | Notes                                                               |
+| ------------------ | ------------------- | ------------------------------------------------------------------- |
+| `client` (default) | In the browser      | Data is always live.                                                |
+| `static`           | Once, at build time | Data is baked into the page. Rebuild to update it. Can use secrets. |
 
 ### Vite
 
@@ -114,19 +116,15 @@ export default defineConfig({
 });
 ```
 
-#### Components
+#### Labels
 
-Labels: `issue status`, `component` and one of `operational`, `degraded performance`, `partial outage` or `major outage`
+| Type        | Labels                                                                                                           |
+| ----------- | ---------------------------------------------------------------------------------------------------------------- |
+| Component   | `issue status`, `component` and one of `operational`, `degraded performance`, `partial outage` or `major outage` |
+| Incident    | `issue status`, `incident`                                                                                       |
+| Maintenance | `issue status`, `incident`, `maintenance` (shown as "Scheduled" instead of "Active")                             |
 
-You can create subcomponents by naming issues with the following syntax:
-
-- `CDN`
-- `CDN > Oceania`
-- `CDN > Southeast Asia`
-
-#### Incidents
-
-Labels: `issue status`, `incident` and optionally `maintenance` which will mark the incident as "Scheduled" instead of "Active"
+Close an incident issue to resolve it. Create subcomponents by naming issues `CDN`, `CDN > Oceania`, `CDN > Southeast Asia`.
 
 #### Limitations
 
@@ -150,19 +148,15 @@ export default defineConfig({
 });
 ```
 
-#### Components
+#### Labels
 
-Labels: `issue status`, `component` and one of `operational`, `degraded performance`, `partial outage` or `major outage`
+| Type        | Labels                                                                                                           |
+| ----------- | ---------------------------------------------------------------------------------------------------------------- |
+| Component   | `issue status`, `component` and one of `operational`, `degraded performance`, `partial outage` or `major outage` |
+| Incident    | `issue status`, `incident`                                                                                       |
+| Maintenance | `issue status`, `incident`, `maintenance` (shown as "Scheduled" instead of "Active")                             |
 
-You can create subcomponents by naming issues with the following syntax:
-
-- `CDN`
-- `CDN > Oceania`
-- `CDN > Southeast Asia`
-
-#### Incidents
-
-Labels: `issue status`, `incident` and optionally `maintenance` which will mark the incident as "Scheduled" instead of "Active"
+Close an incident issue to resolve it. Create subcomponents by naming issues `CDN`, `CDN > Oceania`, `CDN > Southeast Asia`.
 
 #### Limitations
 
