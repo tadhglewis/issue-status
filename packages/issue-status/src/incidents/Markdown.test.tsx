@@ -1,20 +1,11 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vitest";
-import { Incident } from "./Incident";
+import Markdown from "./Markdown";
 
 const render = (description: string) =>
-  renderToStaticMarkup(
-    <Incident
-      id="1"
-      title="Outage"
-      description={description}
-      createdAt="2024-05-21T08:18:51Z"
-      active
-      scheduled={false}
-    />,
-  );
+  renderToStaticMarkup(<Markdown>{description}</Markdown>);
 
-describe("Incident", () => {
+describe("Markdown", () => {
   test("renders markdown and inline HTML", () => {
     const html = render("We are **investigating**<br><sub>update 1</sub>");
 

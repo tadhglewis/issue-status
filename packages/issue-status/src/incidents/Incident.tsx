@@ -1,9 +1,8 @@
-import ReactMarkdown from "react-markdown";
-import rehypeRaw from "rehype-raw";
-import rehypeSanitize from "rehype-sanitize";
-import remarkGfm from "remark-gfm";
+import { lazy, Suspense } from "react";
 import { useTranslation } from "react-i18next";
 import type { IncidentType } from "../api/types";
+
+const Markdown = lazy(() => import("./Markdown"));
 
 const formatDate = (date: string, locale?: string) => {
   const options: Intl.DateTimeFormatOptions = {
@@ -75,14 +74,9 @@ export const Incident = ({
         {title}
       </div>
       <div className="text-gray-700 dark:text-gray-300 prose dark:prose-invert">
-        <ReactMarkdown
-          remarkPlugins={[remarkGfm]}
-          // Allow inline HTML in incident descriptions, then strip anything unsafe
-          // (scripts, event handlers): descriptions come from issue trackers anyone may edit.
-          rehypePlugins={[rehypeRaw, rehypeSanitize]}
-        >
-          {description}
-        </ReactMarkdown>
+        <Suspense fallback={null}>
+          <Markdown>{description}</Markdown>
+        </Suspense>
       </div>
     </div>
   );

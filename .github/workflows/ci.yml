@@ -65,6 +65,8 @@ jobs:
     if: github.event_name == 'push'
     needs: check
     runs-on: ubuntu-latest
+    # npm trusted publishing (OIDC): no npm token. pnpm exchanges the GitHub
+    # id-token for a short-lived npm token and publishes with provenance.
     permissions:
       contents: write
       issues: write
@@ -86,5 +88,3 @@ jobs:
         uses: changesets/action@v2
         with:
           publish-script: pnpm release
-        env:
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
