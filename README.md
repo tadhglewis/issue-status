@@ -8,7 +8,17 @@
 
 # issue-status
 
-A status page you run from GitHub or GitLab issues.
+A flexible, modern and blazingly fast ☄️ status page.
+
+- 💗 System health
+- 📝 Incident history, scheduled maintenance and postmortems
+- ⌨️ Pre-built templates
+- 🛜 Hosted on Cloudflare, GitHub Pages and more
+- ✍️ Markdown support
+
+Special thanks to [my sponsors](https://github.com/sponsors/tadhglewis) for their contributions
+
+- [Tailscale](https://tailscale.com)
 
 Open an issue to report an incident, label it to change a component's status, close it when it's resolved. issue-status turns those issues into a fast static page you can host anywhere. There's no server or database to run.
 
@@ -202,8 +212,6 @@ export default defineConfig({
 });
 ```
 
-## Sponsors
-
-Thanks to [my sponsors](https://github.com/sponsors/tadhglewis) for their support, including [Tailscale](https://tailscale.com).
+## Contributing
 
 If you've written a provider that others could use, I'd love to hear about it.
