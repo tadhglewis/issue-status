@@ -62,17 +62,18 @@ export default defineConfig({
 });
 ```
 
-| Option        | Description                                                                  |
-| ------------- | ---------------------------------------------------------------------------- |
-| `name`        | Page title. Shown in the header when there's no logo.                        |
-| `description` | Meta description.                                                            |
-| `logo`        | Path relative to the config file. Defaults to `public/logo.*` if present.    |
-| `favicon`     | Path relative to the config file. Defaults to `public/favicon.*` if present. |
-| `theme`       | Colours for light and dark mode. See [themes](#themes).                      |
-| `css`         | Path to a CSS file, relative to the config file, loaded after the defaults.  |
-| `render`      | `"client"` (default) or `"static"`. See [rendering](#rendering).             |
-| `statusJson`  | Write `dist/status.json` in `static` mode. Defaults to `true`.               |
-| `provider`    | Where the data comes from. See [providers](#providers).                      |
+| Option            | Description                                                                  |
+| ----------------- | ---------------------------------------------------------------------------- |
+| `name`            | Page title. Shown in the header when there's no logo.                        |
+| `description`     | Meta description.                                                            |
+| `logo`            | Path relative to the config file. Defaults to `public/logo.*` if present.    |
+| `favicon`         | Path relative to the config file. Defaults to `public/favicon.*` if present. |
+| `theme`           | Colours for light and dark mode. See [themes](#themes).                      |
+| `css`             | Path to a CSS file, relative to the config file, loaded after the defaults.  |
+| `render`          | `"client"` (default) or `"static"`. See [rendering](#rendering).             |
+| `statusJson`      | Write `dist/status.json` in `static` mode. Defaults to `true`.               |
+| `refreshInterval` | How often (ms) an open page checks for new data. Off by default.             |
+| `provider`        | Where the data comes from. See [providers](#providers).                      |
 
 ### Themes
 
@@ -129,6 +130,17 @@ body {
 | `client` (default) | In the browser      | Data is always live.                                                |
 | `static`           | Once, at build time | Data is baked into the page. Rebuild to update it. Can use secrets. |
 
+Something else can also update a static page's data without rebuilding it, such as a script or your own backend:
+
+```typescript
+import { replaceSnapshot } from "issue-status/snapshot";
+
+// The built dist/index.html, showing new data.
+const html = replaceSnapshot(builtHtml, snapshot);
+```
+
+Publish the same snapshot as `status.json` and set `refreshInterval`, and pages that are already open update too.
+
 ### Vite
 
 `public/` works as normal. Vite options go in the `vite` key of `issue-status.config.ts` (a `vite.config.ts` is ignored). For example, to change the base path:
@@ -143,6 +155,7 @@ The data fetching is separated into so called _providers_. This allows you to sw
 
 - [GitHub](#github-provider) - powered by GitHub Issues
 - [GitLab](#gitlab-provider) - powered by GitLab Issues
+- [Hosted](#hosted-provider) - powered by a published `status.json`
 - [Static](#static-provider)
 - [Combine](#combine-provider) - several providers on one page
 - [Custom](#custom-provider)
@@ -213,6 +226,20 @@ Create subcomponents by naming issues `CDN`, `CDN > Oceania`, `CDN > Southeast A
 
 - The provider respects GitLab's API rate limits and therefore responses are cached in the browser for 30 seconds.
 - Set `GITLAB_TOKEN` at build time with `render: "static"` for higher limits or private projects.
+
+### Hosted Provider
+
+Reads a `status.json` published somewhere else, such as by another static issue-status page or your own backend.
+
+```typescript
+import { hosted } from "issue-status/providers";
+
+export default defineConfig({
+  provider: hosted({ url: "https://status.example.com/status.json" }),
+});
+```
+
+In `client` mode, that server must allow cross-origin requests.
 
 ### Static Provider
 

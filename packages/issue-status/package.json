@@ -39,6 +39,10 @@
   "exports": {
     ".": "./src/index.ts",
     "./providers": "./src/providers/index.ts",
+    "./snapshot": {
+      "types": "./dist/snapshot.d.mts",
+      "default": "./dist/snapshot.mjs"
+    },
     "./vite": {
       "types": "./dist/plugin.d.mts",
       "default": "./dist/plugin.mjs"

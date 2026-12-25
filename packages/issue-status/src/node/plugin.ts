@@ -11,6 +11,7 @@ import {
   type PluginOption,
   type ResolvedConfig,
 } from "vite";
+import { serializeSnapshot, SNAPSHOT_ELEMENT_ID } from "../api/html";
 import { loadSnapshot, resolveRenderMode } from "../api/snapshot";
 import type {
   IssueStatusConfig,
@@ -64,8 +65,6 @@ const MIME_TYPES: Record<string, string> = {
 
 export const VIRTUAL_CONFIG_ID = "virtual:issue-status/config";
 const RESOLVED_VIRTUAL_CONFIG_ID = "\0" + VIRTUAL_CONFIG_ID;
-/** Id of the `<script type="application/json">` holding the build-time snapshot. */
-export const SNAPSHOT_ELEMENT_ID = "issue-status-snapshot";
 const ENTRY_ID = "/@issue-status/main.tsx";
 /** Marks the browser's import of the user's config, which drops its `vite` key. */
 const CLIENT_QUERY = "?issue-status-client";
@@ -251,10 +250,22 @@ const loadIssueStatusConfig = async (
     options.configFile,
   );
 
+  const render = resolveRenderMode(config.provider, config.render);
+
+  if (
+    render === "static" &&
+    config.refreshInterval &&
+    config.statusJson === false
+  ) {
+    throw new Error(
+      `[issue-status] \`refreshInterval\` reads status.json in static mode, so it can't be used with \`statusJson: false\`.`,
+    );
+  }
+
   return {
     configFile,
     config,
-    render: resolveRenderMode(config.provider, config.render),
+    render,
     dependencies,
     logo: resolveAsset("logo", config.logo, configFile, publicDir),
     favicon: resolveAsset("favicon", config.favicon, configFile, publicDir),
@@ -441,6 +452,7 @@ const corePlugin = (options: IssueStatusPluginOptions): Plugin => {
           name: config.name,
           description: config.description,
           render,
+          refreshInterval: config.refreshInterval,
         });
         const lines: string[] = [];
 
@@ -508,8 +520,7 @@ const corePlugin = (options: IssueStatusPluginOptions): Plugin => {
           tags.push({
             tag: "script",
             attrs: { type: "application/json", id: SNAPSHOT_ELEMENT_ID },
-            // Escaping "<" keeps "</script>" in incident text from ending the element.
-            children: JSON.stringify(snapshot).replace(/</g, "\\u003c"),
+            children: serializeSnapshot(snapshot),
             injectTo: "head",
           });
         }

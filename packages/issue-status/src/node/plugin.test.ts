@@ -257,4 +257,15 @@ describe("issueStatus plugin", () => {
 
     expect(builtJs(root)).not.toContain("NODE_ONLY_MARKER");
   }, 30_000);
+
+  test("rejects refreshInterval when static mode writes no status.json", async () => {
+    const root = copyFixture();
+    editConfig(root, (source) =>
+      withRender("static")(source).replace(
+        "provider: {",
+        "statusJson: false,\n  refreshInterval: 1000,\n  provider: {",
+      ),
+    );
+    await expect(buildAt(root)).rejects.toThrow("statusJson: false");
+  }, 30_000);
 });

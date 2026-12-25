@@ -113,6 +113,12 @@ export type IssueStatusConfig = {
    */
   statusJson?: boolean;
   /**
+   * How often (ms) an open page checks for new data. Off by default.
+   * In `static` mode it reads `status.json`, so this helps when something
+   * republishes that file; in `client` mode it calls the provider again.
+   */
+  refreshInterval?: number;
+  /**
    * Extra [Vite options](https://vite.dev/config/), merged over issue-status's own,
    * e.g. `{ base: "/status/" }` or `{ plugins: [...] }`. You don't need a vite.config.
    */
@@ -150,6 +156,7 @@ export type ResolvedIssueStatusConfig = {
   /** URL of the logo. The favicon is handled in the HTML. */
   logo?: string;
   render: RenderMode;
+  refreshInterval?: number;
   /** Absent in `static` mode, where the provider never reaches the browser. */
   provider?: Provider;
 };

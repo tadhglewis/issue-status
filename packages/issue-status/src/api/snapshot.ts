@@ -36,6 +36,29 @@ export const loadSnapshot = async (
   };
 };
 
+/**
+ * Checks JSON from another service is a {@link StatusSnapshot} this version can
+ * render, so a format change fails clearly instead of showing a wrong status.
+ */
+export const parseSnapshot = (json: unknown): StatusSnapshot => {
+  const snapshot = json as Partial<StatusSnapshot> | null;
+
+  if (
+    !Array.isArray(snapshot?.components) ||
+    !Array.isArray(snapshot.incidents) ||
+    typeof snapshot.generatedAt !== "string"
+  ) {
+    throw new Error("[issue-status] The response isn't a status snapshot.");
+  }
+  if (snapshot.schemaVersion !== SCHEMA_VERSION) {
+    throw new Error(
+      `[issue-status] The snapshot uses schema version ${String(snapshot.schemaVersion)}, but this version of issue-status reads ${SCHEMA_VERSION}. Update issue-status.`,
+    );
+  }
+
+  return snapshot as StatusSnapshot;
+};
+
 /** Picks the render mode: the configured one, or what the provider can support. */
 export const resolveRenderMode = (
   provider: Provider,
