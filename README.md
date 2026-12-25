@@ -139,6 +139,8 @@ import { replaceSnapshot } from "issue-status/snapshot";
 const html = replaceSnapshot(builtHtml, snapshot);
 ```
 
+To serve several status pages from one build, `customizePage(html, { name, logo, theme })` changes the name and look the same way.
+
 Publish the same snapshot as `status.json` and set `refreshInterval`, and pages that are already open update too.
 
 ### Vite

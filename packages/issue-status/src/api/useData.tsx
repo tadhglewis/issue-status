@@ -10,10 +10,13 @@ const fetchPublished = async (
   current: StatusSnapshot | undefined,
   signal: AbortSignal,
 ): Promise<StatusSnapshot> => {
-  const response = await fetch(`${import.meta.env.BASE_URL}status.json`, {
-    cache: "no-cache",
-    signal,
-  });
+  const response = await fetch(
+    config.statusUrl ?? `${import.meta.env.BASE_URL}status.json`,
+    {
+      cache: "no-cache",
+      signal,
+    },
+  );
   if (!response.ok) {
     throw new Error(`Couldn't refresh the status: ${response.status}`);
   }

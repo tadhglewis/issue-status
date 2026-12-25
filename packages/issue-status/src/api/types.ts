@@ -157,6 +157,8 @@ export type ResolvedIssueStatusConfig = {
   logo?: string;
   render: RenderMode;
   refreshInterval?: number;
+  /** Where an open static page checks for new data. */
+  statusUrl?: string;
   /** Absent in `static` mode, where the provider never reaches the browser. */
   provider?: Provider;
 };

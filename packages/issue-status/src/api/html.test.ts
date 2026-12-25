@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { replaceSnapshot } from "./html";
+import { customizePage, replaceSnapshot } from "./html";
 import type { StatusSnapshot } from "./types";
 
 const snapshot = (description: string): StatusSnapshot => ({
@@ -45,5 +45,36 @@ describe("replaceSnapshot", () => {
     expect(() => replaceSnapshot("<html></html>", snapshot(""))).toThrow(
       'Build it with render: "static"',
     );
+  });
+});
+
+describe("customizePage", () => {
+  const built = `<head><title>Old</title><meta name="description" content="Old"><link rel="icon" href="old.svg"></head>`;
+
+  test("replaces the built page's details", () => {
+    const html = customizePage(built, {
+      name: "A & B",
+      description: 'Say "hi"',
+      favicon: "https://x.test/f.svg",
+      theme: { light: { majorOutage: "red" } },
+    });
+
+    expect(html).toContain("<title>A &amp; B</title>");
+    expect(html).toContain('content="Say &quot;hi&quot;"');
+    expect(html).toContain('<link rel="icon" href="https://x.test/f.svg">');
+    expect(html).toContain("--major-outage: red;");
+    expect(html).not.toContain("Old");
+    expect(html).not.toContain("old.svg");
+  });
+
+  test("keeps details from breaking out of the page", () => {
+    const html = customizePage(built, { name: "</script><script>x" });
+    expect(html).not.toContain("<script>x");
+    expect(() =>
+      customizePage(built, {
+        name: "A",
+        theme: { light: { card: "red}</style>" } },
+      }),
+    ).toThrow("invalid value");
   });
 });

@@ -11,14 +11,17 @@ import {
   type PluginOption,
   type ResolvedConfig,
 } from "vite";
-import { serializeSnapshot, SNAPSHOT_ELEMENT_ID } from "../api/html";
+import {
+  escapeHtml,
+  serializeJson,
+  SNAPSHOT_ELEMENT_ID,
+  themeCss,
+} from "../api/html";
 import { loadSnapshot, resolveRenderMode } from "../api/snapshot";
 import type {
   IssueStatusConfig,
   RenderMode,
   StatusSnapshot,
-  Theme,
-  ThemeColors,
 } from "../api/types";
 
 export type IssueStatusPluginOptions = {
@@ -83,14 +86,6 @@ const packageRoot = (() => {
 
 /** Absolute path of the app's browser entry, inside this package. */
 const appEntry = path.join(packageRoot, "src", "main.tsx");
-
-const escapeHtml = (value: string) =>
-  value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
 
 const INDEX_HTML = `<!doctype html>
 <html lang="en">
@@ -335,31 +330,6 @@ export const stripViteKey = (
   return code.slice(0, property.start) + code.slice(end);
 };
 
-/** `majorOutage: "red"` becomes `--major-outage: red;` */
-const themeVariables = (colors: ThemeColors = {}) =>
-  Object.entries(colors)
-    .map(([key, value]) => {
-      if (/[;{}<>]/.test(value)) {
-        throw new Error(
-          `[issue-status] \`theme\` colour "${key}" has an invalid value: ${value}`,
-        );
-      }
-      return `--${key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}: ${value};`;
-    })
-    .join(" ");
-
-/** CSS that overrides the default colours with the config's theme. */
-const themeCss = (theme: Theme) => {
-  const light = themeVariables(theme.light);
-  const dark = themeVariables(theme.dark);
-  return [
-    light && `:root { ${light} }`,
-    dark && `@media (prefers-color-scheme: dark) { :root { ${dark} } }`,
-  ]
-    .filter(Boolean)
-    .join("\n");
-};
-
 /** URL to reference a public file from the browser bundle or HTML. */
 const publicUrl = (asset: Asset, publicDir: string) =>
   normalizePath(path.relative(publicDir, asset.file));
@@ -520,7 +490,7 @@ const corePlugin = (options: IssueStatusPluginOptions): Plugin => {
           tags.push({
             tag: "script",
             attrs: { type: "application/json", id: SNAPSHOT_ELEMENT_ID },
-            children: serializeSnapshot(snapshot),
+            children: serializeJson(snapshot),
             injectTo: "head",
           });
         }
